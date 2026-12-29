@@ -5,6 +5,7 @@ The manifest must specify exact stores, start_date and end_date. No API packages
 """
 import collections
 import datetime as dt
+import hashlib
 import json
 import re
 import sys
@@ -44,6 +45,11 @@ def number(value):
 
 def main(report, manifest, data_path):
     spec = json.loads(Path(manifest).read_text())
+    actual_sha = hashlib.sha256(Path(report).read_bytes()).hexdigest()
+    if actual_sha != spec.get('sha256'):
+        raise ValueError('原始文件 SHA256 与 manifest 不符')
+    if spec.get('validation') != 'passed' or spec.get('page_total_check', {}).get('result') != 'matched':
+        raise ValueError('页面合计与文件尚未完成对账')
     records = rows_from_xlsx(report)
     header = next(records)
     cols = {name: col for col, name in header.items()}
@@ -95,6 +101,11 @@ def main(report, manifest, data_path):
                         clicks=number(get(row, '点击')), cpc=0))
     if set(stores) != set(spec['stores']) or min(dates) != spec['start_date'] or max(dates) != spec['end_date']:
         raise ValueError(f'实际覆盖与任务卡不符: {dict(stores)} {min(dates)}~{max(dates)}')
+    checked = spec['page_total_check']
+    if (sum(stores.values()) != checked['source_rows'] or
+            round(sum(x['sales'] for x in daily.values()), 2) != checked['source_sales'] or
+            sum(x['units'] for x in daily.values()) != checked['source_units']):
+        raise ValueError('文件行数、销量或销售额与页面合计不符')
     for item in daily.values():
         item['cpc'] = item['adSpend'] / item['clicks'] if item['clicks'] else 0
     for item in ads:

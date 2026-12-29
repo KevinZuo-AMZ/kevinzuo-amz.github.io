@@ -296,6 +296,8 @@ def main():
     wb = openpyxl.load_workbook(SRC_XLSX, read_only=True, data_only=True)
     ws = wb.active
     rows = list(ws.iter_rows(values_only=True))
+    if not rows or not rows[0]:
+        raise ValueError("产品表现报表为空或缺少表头，已停止刷新")
     header = list(rows[0])
     idx = {str(h).strip(): i for i, h in enumerate(header) if h is not None}
 
@@ -325,6 +327,19 @@ def main():
     c_sess = col("Sessions-Total", "Sessions")
     c_natord = col("自然订单量")
 
+    required = {
+        "日期": c_date, "ASIN": c_asin, "销售额": c_sales,
+        "销量": c_units, "订单毛利润": c_gross,
+        "广告花费": c_adspend, "广告销售额": c_adsales,
+        "Sessions": c_sess,
+    }
+    missing = [name for name, index in required.items() if index < 0]
+    if missing:
+        raise ValueError("产品表现报表缺少必需列：" + "、".join(missing))
+
+    def cell(row, index):
+        return row[index] if 0 <= index < len(row) else None
+
     # 精选列：用原始表头（中文）做 key，只装白名单内的核心列。
     # 与顶层已有字段（date/asin/pasin/name/sales/orders/units/sessions/naturalOrders + NEW_FIELDS）重复的键跳过，
     # 避免 cols 里存两份相同数据，进一步控体积。
@@ -340,7 +355,11 @@ def main():
         asin = str(r[c_asin]).strip().upper() if c_asin >= 0 and r[c_asin] is not None else ""
         if not asin or asin == "-":
             continue
-        d = parse_date(r[c_date])
+        d = parse_date(cell(r, c_date))
+        try:
+            datetime.date.fromisoformat(d)
+        except ValueError as exc:
+            raise ValueError("产品表现报表含无效日期：" + str(d)) from exc
         if d and (asin not in last_date or d > last_date[asin]):
             last_date[asin] = d
     xmap = {}
@@ -348,7 +367,7 @@ def main():
         asin = str(r[c_asin]).strip().upper() if c_asin >= 0 and r[c_asin] is not None else ""
         if not asin or asin == "-":
             continue  # 汇总/小计行跳过
-        d = parse_date(r[c_date])
+        d = parse_date(cell(r, c_date))
         key = d + "|" + asin
         if key not in xmap:
             cols = {}
@@ -366,21 +385,24 @@ def main():
                          "adUnits": 0.0, "adOrders": 0.0, "cpc": 0.0,
                          "cols": cols}
         rec = xmap[key]
-        rec["sales"] += to_num(r[c_sales])
-        rec["orders"] += to_num(r[c_orders])
-        rec["units"] += to_num(r[c_units])
-        rec["sessions"] += to_num(r[c_sess])
-        rec["naturalOrders"] += to_num(r[c_natord])
-        rec["gross"] += to_num(r[c_gross])
-        rec["refund"] += to_num(r[c_refund])
-        rec["impr"] += to_num(r[c_impr])
-        rec["clicks"] += to_num(r[c_clicks])
-        rec["natClicks"] += to_num(r[c_natc])
-        rec["adSpend"] += to_num(r[c_adspend])
-        rec["adSales"] += to_num(r[c_adsales])
-        rec["adUnits"] += to_num(r[c_adunits])
-        rec["adOrders"] += to_num(r[c_adorders])
-        rec["cpc"] += to_num(r[c_cpc])
+        rec["sales"] += to_num(cell(r, c_sales))
+        rec["orders"] += to_num(cell(r, c_orders))
+        rec["units"] += to_num(cell(r, c_units))
+        rec["sessions"] += to_num(cell(r, c_sess))
+        rec["naturalOrders"] += to_num(cell(r, c_natord))
+        rec["gross"] += to_num(cell(r, c_gross))
+        rec["refund"] += to_num(cell(r, c_refund))
+        rec["impr"] += to_num(cell(r, c_impr))
+        rec["clicks"] += to_num(cell(r, c_clicks))
+        rec["natClicks"] += to_num(cell(r, c_natc))
+        rec["adSpend"] += to_num(cell(r, c_adspend))
+        rec["adSales"] += to_num(cell(r, c_adsales))
+        rec["adUnits"] += to_num(cell(r, c_adunits))
+        rec["adOrders"] += to_num(cell(r, c_adorders))
+        rec["cpc"] += to_num(cell(r, c_cpc))
+
+    if not xmap:
+        raise ValueError("产品表现报表没有有效的 ASIN 日期记录，已停止刷新")
 
     # 读 amz-data.json
     with open(AMZ_JSON, "r", encoding="utf-8") as f:

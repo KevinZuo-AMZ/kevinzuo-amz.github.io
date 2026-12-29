@@ -440,13 +440,30 @@ def merge_dashboard_data(
     performance: Optional[List[Dict[str, Any]]],
     stock: Optional[List[Dict[str, Any]]],
     synced_at: str,
+    window_start: Optional[str] = None,
+    window_end: Optional[str] = None,
 ) -> Dict[str, Any]:
     output = dict(current)
     if performance is not None:
+        if window_start is None or window_end is None:
+            dates = [row["date"] for row in performance]
+            if not dates:
+                raise ValueError("空产品表现数据必须提供同步日期范围")
+            window_start, window_end = min(dates), max(dates)
+        if window_start > window_end:
+            raise ValueError("同步日期范围起止颠倒")
+
+        def replace_window(existing: Any, incoming: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+            preserved = [
+                row for row in existing if isinstance(row, dict)
+                and not (window_start <= str(row.get("date", "")) <= window_end)
+            ] if isinstance(existing, list) else []
+            return sorted(preserved + incoming, key=lambda row: (str(row.get("date", "")), str(row.get("asin", row.get("sku", "")))))
+
         output["perf"] = dict(_mapping(output.get("perf")))
-        output["perf"]["detail"] = performance
+        output["perf"]["detail"] = replace_window(output["perf"].get("detail"), performance)
         output["ad"] = dict(_mapping(output.get("ad")))
-        output["ad"]["detail"] = [
+        ad_window = [
             {
                 "date": row["date"],
                 "name": row["name"],
@@ -461,9 +478,10 @@ def merge_dashboard_data(
             }
             for row in performance
         ]
+        output["ad"]["detail"] = replace_window(output["ad"].get("detail"), ad_window)
         profit = dict(_mapping(output.get("profit")))
         name_map = dict(_mapping(profit.get("nameMap")))
-        profit["detail"] = [
+        profit_window = [
             {
                 "date": row["date"],
                 "sku": row["asin"],
@@ -474,6 +492,7 @@ def merge_dashboard_data(
             }
             for row in performance
         ]
+        profit["detail"] = replace_window(profit.get("detail"), profit_window)
         name_map.update({row["asin"]: row["name"] for row in performance})
         profit["nameMap"] = name_map
         output["profit"] = profit
@@ -619,6 +638,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             performance=performance,
             stock=stock,
             synced_at=synced_at,
+            window_start=start.isoformat(),
+            window_end=end.isoformat(),
         )
         validate_dashboard_data(merged, datasets, allow_empty=args.allow_empty)
         print("[5/5] 数据契约校验通过")

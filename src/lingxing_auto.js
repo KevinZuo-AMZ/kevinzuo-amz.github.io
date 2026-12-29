@@ -609,9 +609,8 @@ async function setRangeDays(page, reportDays) {
   const okCal = await setRangeViaCalendar(page, start, end);
   const { v0, v1 } = await readRangeInputs(page);
   console.log('  ' + (okCal ? '✓' : '⚠') + ' 最终日期输入框值: ' + (v0 || '?') + ' ~ ' + (v1 || '?'));
-  if (okCal && v0 && v1) return true;
-  console.log('  ⚠ 未能自动设置日期范围，请在页面手动设好后再继续');
-  return false;
+  if (okCal && v0 === sStr && v1 === eStr) return true;
+  throw new Error('日期范围核验失败：预期 ' + sStr + ' ~ ' + eStr + '，页面实际 ' + (v0 || '?') + ' ~ ' + (v1 || '?'));
 }
 
 // 三大报表配置（选择器来自 2026-08-14 录制轨迹，已确认真实有效）
@@ -1019,8 +1018,10 @@ async function runExportSequence(page, seq) {
       // 否则紧跟的「导出」会沿用旧配置（曾出现：点击了「自动化-ZK」但导出仍是默认 40 列）。
       try { await page.waitForTimeout(isExportConfirm ? 400 : 800); } catch (_) {}
     }
-    else if (isLast) console.log('  ⚠ 等待「' + desc + '」超时（文件可能仍在生成，稍后会在保存校验重试）');
-    else console.log('  ⚠ 未点到「' + desc + '」（继续执行后续步骤）');
+    else {
+      console.log('  ✗ 导出步骤失败：「' + desc + '」');
+      return false;
+    }
   }
   return ok;
 }
@@ -1397,7 +1398,10 @@ async function exportOne(page, r) {
         try { await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }); } catch (e) {}
       }
     }
-    if (!shellOk) console.log('  ⚠ 报表页多次加载仍未就绪（可能为网络 / VPN 抖动）；继续后续步骤，失败将提示手动操作。');
+    if (!shellOk) throw new Error('报表页多次加载仍未就绪：' + r.url);
+    if (new URL(page.url()).pathname !== new URL(r.url).pathname) {
+      throw new Error('报表地址不匹配：预期 ' + r.url + '，实际 ' + page.url());
+    }
     await page.waitForTimeout(1500);
   } else {
     // 兜底：无 url 配置时走旧的「导航图标 → 菜单」点击流
@@ -1540,7 +1544,7 @@ async function exportOne(page, r) {
     if (!ok) {
       // 已按报表 URL 直达，页面身份可信；特征词未命中多半是领星表头文案与我预设不一致
       // （如「Sessions」写成「会话数」、或表头尚未完全渲染），不再阻塞暂停，直接警告后继续。
-      console.log('  ⚠ 页面特征未命中（期望含: ' + verifyText.join('/') + '），但已按 URL 直达，页面身份可信，自动继续...');
+      throw new Error('页面特征未命中：' + verifyText.join('/'));
     } else {
       console.log('  ✓ 页面特征校验通过');
     }
@@ -1551,6 +1555,7 @@ async function exportOne(page, r) {
   const dlStart = Date.now();
   console.log('  → 已触发导出序列，CDP 正在把文件直写磁盘，等待落盘（浏览器闪退也不影响）...');
   const dlOk = await runExportSequence(page, r.exportSeq);
+  if (!dlOk) throw new Error('导出序列未完整执行：' + r.name);
 
   // 9) 轮询磁盘：找出"本次导出后新落下的" xlsx（mtime 晚于触发时刻、大小稳定、且为合法 xlsx）→ 改名归位到目标文件名
   const dest = path.join(OUT_DIR, r.name + '.xlsx');
@@ -1567,32 +1572,21 @@ async function exportOne(page, r) {
     await new Promise((r) => setTimeout(r, 1000));
   }
   if (src && isValidXlsx(src) && path.resolve(src) !== path.resolve(dest)) {
+    const expectedType = { profit: 'PROFIT', performance: 'PERFORMANCE', replenish: 'REPLENISH' }[r.key];
+    const actualType = classifyXlsx(src);
+    if (expectedType && actualType !== expectedType) {
+      throw new Error('下载文件类型不匹配：预期 ' + expectedType + '，实际 ' + actualType);
+    }
     await withCopyLock(async () => {
-      try { fs.copyFileSync(src, dest); try { fs.unlinkSync(src); } catch (_) {} } catch (e) { console.log('  ↳ 复制到目标失败:', e.message); }
+      let copied = false;
+      try { fs.copyFileSync(src, dest); copied = true; try { fs.unlinkSync(src); } catch (_) {} } catch (e) { console.log('  ↳ 复制到目标失败:', e.message); }
       let sz = 0; try { sz = fs.statSync(dest).size; } catch (_) {}
-      saved = sz > 0;
+      saved = copied && sz > 0;
       console.log('  ✓ [' + r.name + '] 已保存 → ' + dest + ' (' + sz + ' 字节)');
     });
   }
-  // 10) 兜底归位：若上述仍未保存（极可能是浏览器崩溃打断下载），扫描临时目录里本次新落下的
-  //     合法 xlsx，若仅有一份则直接当作本报表归位，避免"文件已在硬盘却没改名"的丢失。
   if (!saved) {
-    let candidates = [];
-    try {
-      candidates = (fs.existsSync(dlTmpDir) ? fs.readdirSync(dlTmpDir) : [])
-        .filter((f) => /\.xlsx$/i.test(f) && (Date.now() - fs.statSync(path.join(dlTmpDir, f)).mtimeMs) < 600000)
-        .map((f) => path.join(dlTmpDir, f))
-        .filter(isValidXlsx);
-    } catch (_) {}
-    if (candidates.length === 1) {
-      try { fs.copyFileSync(candidates[0], dest); saved = true; console.log('  ⚠ 兜底归位（浏览器可能中断，已据最新合法文件恢复）: ' + candidates[0] + ' → ' + dest); }
-      catch (e) { console.log('  ↳ 兜底复制失败:', e.message); }
-    }
-  }
-  if (!saved) {
-    console.log('  ⚠ 未在等待窗口内确认保存（CDP 落盘可能失败，或导出未真正触发下载）。');
-    console.log('    若页面仍在，可手动再点一次「立即下载」，文件会自动归位；或按回车继续');
-    await pause('  手动导出后按回车继续（或 300s 后自动继续）...');
+    throw new Error('未确认本次导出的有效文件：' + r.name);
   }
   // 补货建议：无论走哪种归位路径，最终保存成功后统一删除「共享库存」行（用户固定需求）
   if (saved && r.name === '补货建议') {
@@ -1729,19 +1723,10 @@ async function exportOne(page, r) {
       const cdp = await ctx.newCDPSession(pg);
       global.cdpSession = cdp;
       await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: _lxTmpDir, eventsEnabled: true });
-      // 监听 CDP 下载完成事件，第一时间把文件归位（即使后续浏览器断开也能保住文件）
+      // 仅记录下载事件；必须由 exportOne 完成页面、日期和导出序列核验后归位。
       cdp.on('Browser.downloadProgress', (ev) => {
         if (ev && ev.state === 'completed') {
-          try {
-            const files = (fs.existsSync(_lxTmpDir) ? fs.readdirSync(_lxTmpDir) : [])
-              .filter((f) => /\.xlsx$/i.test(f))
-              .map((f) => path.join(_lxTmpDir, f))
-              .filter((p) => isValidXlsx(p));
-            if (files.length) {
-              files.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-              routeDownloadContext(files[0], currentExportTarget);
-            }
-          } catch (_) {}
+          console.log('  [下载完成] 等待当前报表校验并归位');
         }
       });
     } catch (e) { console.log('  ⚠ CDP 下载接管初始化失败:', e.message); }
@@ -1761,7 +1746,8 @@ async function exportOne(page, r) {
     ctx.on('close', () => console.log('[浏览器] 浏览器进程已断开（窗口被关闭）'));
   }
   bindContextEvents(context);
-  const _dlTimer = setInterval(scanDownloadLocations, 2000);
+  // 禁用按文件名/时间猜测归位；仅本次导出通过页面校验后才保存。
+  const _dlTimer = null;
 
   // ---------- 登录（手动，合规：不落密码；登录态由持久化配置复用）----------
   console.log('打开登录页:', LOGIN_URL);
@@ -1921,30 +1907,13 @@ async function exportOne(page, r) {
   console.log('✓ 登录成功，开始自动导出报表...');
 
   // ---------- 逐张导出 ----------
+  const failedReports = [];
   for (const r of REPORTS) {
     if (!match(r)) continue;
     let exportErr = null;
     try { await exportOne(page, r); }
     catch (e) { exportErr = e; console.log('  ✗ [' + r.name + '] 处理异常:', e.message); }
-    // 即使 exportOne 内部异常（如浏览器断开），也尝试从 CDP 临时目录恢复本次下载
-    if (exportErr) {
-      try {
-        const dest = path.join(OUT_DIR, r.name + '.xlsx');
-        let candidates = (fs.existsSync(dlTmpDir) ? fs.readdirSync(dlTmpDir) : [])
-          .filter((f) => /\.xlsx$/i.test(f) && (Date.now() - fs.statSync(path.join(dlTmpDir, f)).mtimeMs) < 600000)
-          .map((f) => path.join(dlTmpDir, f))
-          .filter(isValidXlsx);
-        if (candidates.length === 1) {
-          fs.copyFileSync(candidates[0], dest);
-          console.log('  ⚠ 异常兜底归位（浏览器可能中断，已据最新合法文件恢复）[' + r.name + ']: ' + candidates[0] + ' → ' + dest);
-        } else if (candidates.length > 1) {
-          // 多份文件时，按修改时间取最新
-          candidates.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-          fs.copyFileSync(candidates[0], dest);
-          console.log('  ⚠ 异常兜底归位（取最新文件）[' + r.name + ']: ' + candidates[0] + ' → ' + dest);
-        }
-      } catch (_) {}
-    }
+    if (exportErr) failedReports.push(r.name);
   }
 
   clearInterval(_dlTimer);
@@ -1966,7 +1935,7 @@ async function exportOne(page, r) {
   console.log('请在黑色窗口按任意键关闭（或直接关闭浏览器窗口）。');
   await pause('按回车结束...');
   try { await context.close(); } catch (_) {}
-  process.exit(0);
+  process.exit(failedReports.length ? 1 : 0);
 })().catch((e) => {
   console.error('脚本异常:', e);
   console.log('若窗口消失，请查看同目录 export_debug.log；或把黑色窗口文字发我。');

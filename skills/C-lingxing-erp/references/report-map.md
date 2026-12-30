@@ -25,7 +25,7 @@
 | 增长诊断 | 统计 → 产品表现 | Seller Central 业务报告，补 Sessions/Buy Box 口径 |
 | SKU 利润桥 | 统计 → 订单利润、结算利润 | 费用明细、促销/退款报表；对齐结算滞后 |
 | 广告增量 | 广告 → 活动/广告商品/搜索词报表 | Amazon Ads 授权报表；核对广告权限 |
-| 库存现金 | 统计 → 库存报表；FBA → 补货建议 | 货件、采购计划、交期与库龄 |
+| 库存现金 | FBA → 补货建议及当前库存页面 | 统计 → 库存报表用于期间库存周转/成本；货件、采购计划补预计可售日与交期 |
 | 商品健康 | Listing、售后、账号绩效相关页面 | Seller Central 授权数据 |
 | 市场需求 | 词模块、ABA | 授权品牌分析或研究工具 |
 
@@ -37,3 +37,8 @@
 - [全部广告](https://www.lingxing.com/help/article/allAds)：支持跨店铺、站点和广告类型查看，自定义列与组合导出。广告基础设置和报告指标的更新时间不同；搜索词与活动报告要分别核对权限、日期及归因范围。
 - [词效与品效分析](https://www.lingxing.com/help/article/SearchQueryReport)：新版广告 → 词，来源为品牌搜索查询绩效与搜索目录绩效；可导出。它是全流量搜索查询数据，不能与广告“搜索词”报告混作同一个指标。
 - [补货建议](https://www.lingxing.com/help/article/replenishmentAadvice)：支持 ASIN/MSKU 维度、销量去噪、在途规则及连续补货计划导出。看板须另核验规则配置、更新时点、采购和发货交期，不能直接把建议量当成真实缺货量。
+
+- [库存报表](https://www.lingxing.com/help/article/InventoryReport)：本地仓按天、FBA 仓按自然月查看期间库存和周转，可按数量/成本导出；FBA 当月数据除期末在途外可延迟 5～7 天。它适合历史库存及成本分析，不能直接当今日可售快照。
+- [结算利润口径](https://www.lingxing.com/help/article/ProfitStatementnew)：存在实际结算、含预结算及按发货时间三种确认方法；取数时必须记录业务配置、时间口径和冲销规则，不能与订单利润简单逐日相减。
+- [广告下载中心](https://www.lingxing.com/help/article/downloadCenter)：入口为广告活动管理 → 下载中心或右上角下载按钮；可创建跨店铺广告活动、商品、投放位置和用户搜索词等异步导出任务。用户搜索词报告主要对应 SP/SB；下载完成后仍须逐文件核验店铺及日期。
+- [全部用户搜索词](https://www.lingxing.com/help/article/allSearchsterm)：支持跨站点/店铺/广告类型筛选、自定义列与组合导出；本页可用于发现所需字段，但不要把“已投放/已否定”操作状态混作广告效果指标。

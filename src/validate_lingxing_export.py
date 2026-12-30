@@ -83,7 +83,8 @@ def profile(path):
             score, header_index = max(candidates, default=(0, 0))
             item = {'sheet': sheet, 'header_row': header_index + 1 if score >= 2 else None,
                     'columns': [], 'rows': 0, 'detail_rows': 0, 'stores': [],
-                    'countries': [], 'date_min': '', 'date_max': '', 'sales_sum': 0.0,
+                    'countries': [], 'date_min': '', 'date_max': '',
+                    'invalid_date_rows': 0, 'missing_store_rows': 0, 'sales_sum': 0.0,
                     'units_sum': 0.0}
             if score < 2:
                 result['sheets'].append(item)
@@ -101,9 +102,11 @@ def profile(path):
                     continue
                 item['rows'] += 1
                 if store_key and get(row, store_key): stores.add(str(get(row, store_key)).strip())
+                elif store_key: item['missing_store_rows'] += 1
                 if country_key and get(row, country_key): countries.add(str(get(row, country_key)).strip())
                 day = parse_day(get(row, date_key)) if date_key else ''
                 if day: dates.append(day)
+                elif date_key: item['invalid_date_rows'] += 1
                 if 'ASIN' in lookup and str(get(row, 'ASIN')).strip() in ('', '-'):
                     continue
                 item['detail_rows'] += 1
@@ -123,12 +126,27 @@ def verify(result, manifest):
     if not sheets:
         return ['未识别到可验证的表头']
     sheet = max(sheets, key=lambda x: x['rows'])
-    if sheet['date_min'] != manifest.get('start_date') or sheet['date_max'] != manifest.get('end_date'):
+    start, end = manifest.get('start_date'), manifest.get('end_date')
+    if not start or not end or start > end:
+        errors.append('manifest 缺少有效的目标日期')
+    elif not sheet['date_min'] or not sheet['date_max'] or sheet['date_min'] < start or sheet['date_max'] > end:
         errors.append('文件实际日期与目标范围不一致')
+    elif (sheet['date_min'] != start or sheet['date_max'] != end) and manifest.get('page_filter_check') != 'matched':
+        errors.append('文件没有覆盖目标起止日，且缺少页面日期筛选核验')
+    if sheet['invalid_date_rows']:
+        errors.append('有无法解析或缺失日期的数据行')
+    if sheet['missing_store_rows']:
+        errors.append('有缺失店铺的数据行')
     if set(sheet['stores']) != set(manifest.get('stores', [])):
         errors.append('文件店铺集合与目标不一致')
+    if manifest.get('actual_date_start') and sheet['date_min'] != manifest['actual_date_start']:
+        errors.append('文件首日与 manifest 记录不一致')
+    if manifest.get('actual_date_end') and sheet['date_max'] != manifest['actual_date_end']:
+        errors.append('文件末日与 manifest 记录不一致')
     if manifest.get('countries') and set(sheet['countries']) != set(manifest['countries']):
         errors.append('文件国家集合与目标不一致')
+    if manifest.get('required_columns') and not set(manifest['required_columns']).issubset(sheet['columns']):
+        errors.append('缺少任务要求的字段')
     if manifest.get('row_count') is not None and sheet['rows'] != manifest['row_count']:
         errors.append('文件行数与目标不一致')
     totals = manifest.get('page_total_check', {})
@@ -140,6 +158,9 @@ def verify(result, manifest):
 
 
 def main(argv):
+    if argv in (['-h'], ['--help']):
+        print('Usage: validate_lingxing_export.py report.xlsx [manifest.json]')
+        return 0
     if len(argv) not in (1, 2):
         raise SystemExit('Usage: validate_lingxing_export.py report.xlsx [manifest.json]')
     path = Path(argv[0])

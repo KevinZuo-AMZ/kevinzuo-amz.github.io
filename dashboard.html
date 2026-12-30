@@ -5265,7 +5265,7 @@ function renderDecision(){
       ['Sessions',fmt(totals.sessions)],['订单毛利润',money(totals.gross)],['广告汇总花费',money(totals.adSpend)]];
     summaryHost.innerHTML='<div class="card" style="padding:16px;margin-bottom:12px"><b>当前经营概况 · 已核验的单一来源</b><div class="mini">'+
       esc(observedDays[0]+' ~ '+observedDays[observedDays.length-1]+'；'+visibleStores+'家店有 ASIN 明细，'+productCount+'个店铺×ASIN；'+(perfRaw.source.scope||'领星产品表现'))+
-      '</div><div class="mini">订单毛利润与广告花费为产品表现报表口径，仍需独立结算与广告报表交叉核对。</div></div>'+
+      '</div><div class="mini">销售额与销量已同页面页脚对账；其余指标由同一文件汇总，未逐项同页脚对账。订单毛利润与广告花费仍需独立结算与广告报表交叉核对。</div></div>'+
       '<div class="kpis">'+stats.map(x=>'<div class="kpi"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>').join('')+'</div>';
   } else {
     summaryHost.innerHTML='<div class="card" style="padding:16px">所选时段没有已核验的产品表现记录，暂不能汇总经营概况。</div>';

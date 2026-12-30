@@ -938,6 +938,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
   <section class="panel active" id="panel-decision">
     <div class="ov-head">运营决策中心 <span class="mini" style="font-weight:400">证据 → 诊断 → 建议 → 决策 → 复盘</span></div>
     <div class="card decision-intro">以贡献利润、现金占用、可售性和账号风险为目标。建议需人工批准；数据缺失或范围不一致时明确标为待核查。</div>
+    <div class="card decision-intro">商品健康观察线（由你制定规则）：<label>最低评分 <input id="healthMinRating" type="number" min="1" max="5" step="0.1" placeholder="未设置" onchange="saveDecisionRule('healthMinRating',this.value)" style="width:82px"></label> <label>报表退款率上限（%） <input id="healthMaxRefundRate" type="number" min="0" max="100" step="0.1" placeholder="未设置" onchange="saveDecisionRule('healthMaxRefundRate',this.value)" style="width:82px"></label><div class="mini">仅对已核验产品表现中的最新商品属性生效；退款率沿用报表字段名称，不解释为退货率。</div></div>
     <div class="card" id="decisionCoverage"></div>
     <div id="decisionSummary" style="margin-bottom:16px"></div>
     <div class="row-end"><button class="rowbtn" type="button" onclick="exportDecisionCards()">导出决策与复盘记录 XLSX</button></div>
@@ -1553,7 +1554,8 @@ const K={tasks:PREFIX+"tasks",stock:PREFIX+"stock",ad:PREFIX+"ad",perf:PREFIX+"p
   invWindow:PREFIX+"invWindow",invTargetMonths:PREFIX+"invTargetMonths",invSafety:PREFIX+"invSafety",invReorderDays:PREFIX+"invReorderDays",invStaleDays:PREFIX+"invStaleDays",profitMinMargin:PREFIX+"profitMinMargin",mine:PREFIX+"mine",cloudAuto:PREFIX+"cloudAuto",localSource:PREFIX+"localSource",
   processedRange:PREFIX+"processedRange",sourceRange:PREFIX+"sourceRange",promo:PREFIX+"promo",promoWindow:PREFIX+"promoWindow",profitDiff:PREFIX+"profitDiff",cloudUploadedAt:PREFIX+"cloudUploadedAt",track:PREFIX+"track",dataBaseUrl:PREFIX+"dataBaseUrl",analysis:PREFIX+"analysis",
   lxBridgeUrl:PREFIX+"lxBridgeUrl",lxDays:PREFIX+"lxDays",lxDatasets:PREFIX+"lxDatasets",lxIncludeToday:PREFIX+"lxIncludeToday",lxLoadAfterSync:PREFIX+"lxLoadAfterSync",lxPublish:PREFIX+"lxPublish",
-  decisionStatus:PREFIX+"decisionStatus",decisionLog:PREFIX+"decisionLog"};
+  decisionStatus:PREFIX+"decisionStatus",decisionLog:PREFIX+"decisionLog",
+  healthMinRating:PREFIX+"healthMinRating",healthMaxRefundRate:PREFIX+"healthMaxRefundRate"};
 function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;}}
 function loadNum(k,def){const v=Number(load(k,def));return isNaN(v)?def:v;}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){console.warn('localStorage save failed',k,e.message);}}
@@ -5232,7 +5234,20 @@ let decisionIssuesState=[];
 let decisionReviewQueue=[];
 function decisionRuleSnapshot(){
   return {adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),
-    invReorderDays:load(K.invReorderDays,null)};
+    invReorderDays:load(K.invReorderDays,null),healthMinRating:load(K.healthMinRating,null),
+    healthMaxRefundRate:load(K.healthMaxRefundRate,null)};
+}
+function saveDecisionRule(name,value){
+  if(!['healthMinRating','healthMaxRefundRate'].includes(name))return;
+  const text=String(value||'').trim();
+  if(!text){save(K[name],null);renderDecision();return;}
+  const number=Number(text),min=name==='healthMinRating'?1:0,max=name==='healthMinRating'?5:100;
+  if(!Number.isFinite(number)||number<min||number>max){
+    const input=$('#'+name),current=load(K[name],null);
+    if(input)input.value=current==null?'':current;
+    toast('规则数值超出范围');return;
+  }
+  save(K[name],number);renderDecision();
 }
 function decisionNeedsReapproval(issue,record){
   if(!record||record.status!=='采纳')return false;
@@ -5301,6 +5316,10 @@ function decisionDates(key,range){
 }
 function renderDecision(){
   const s=cur(),quality=overviewDataQuality(s),coverage=$('#decisionCoverage');
+  for(const name of ['healthMinRating','healthMaxRefundRate']){
+    const input=$('#'+name),value=load(K[name],null);
+    if(input&&input!==document.activeElement)input.value=value==null?'':value;
+  }
   const spans=quality.spans.map(x=>`${x.name}：${x.count?x.start+' ~ '+x.end:'无记录'}`).join('；');
   coverage.innerHTML=`<b>${quality.ok?'✓ 所选时段的核心数据已对齐':'⚠ 暂停跨模块判断'}</b><div class="mini">${esc(spans)}</div>${quality.ok?'':`<div style="color:var(--red)">${esc(quality.reasons.join('；'))}</div>`}`;
   const issues=[];
@@ -5359,6 +5378,26 @@ function renderDecision(){
         '库存字段来自该日期的产品表现报表；可能存在数据同步延迟或其他仓库可售量。',
         '核对最新库存快照、在途和到仓时间，再决定补货及广告流量安排。',
         '下一次库存快照复核可用量、在途与断货时间','inventory'));
+    const healthRows=scoped.filter(x=>x.date===latestDay&&x.cols);
+    const rankHealth=rows=>rows.sort((a,b)=>(byProduct.get((b.store||'')+'|'+b.asin)||{}).sales-
+      (byProduct.get((a.store||'')+'|'+a.asin)||{}).sales).slice(0,3);
+    const ratingRule=load(K.healthMinRating,null),refundRule=load(K.healthMaxRefundRate,null);
+    if(ratingRule!=null&&Number.isFinite(Number(ratingRule))){
+      rankHealth(healthRows.filter(x=>Number(x.cols['评分'])>0&&Number(x.cols['评分'])<Number(ratingRule)))
+        .forEach(x=>add('中','单一来源：评分低于规则',
+          `${x.store||''} · ${x.asin}：${latestDay} 报表评分 ${x.cols['评分']}；规则 ${ratingRule}；评论数 ${x.cols['评论数']||'未提供'}`,
+          '评分偏离观察线；需核对评论样本、近期差评主题与商品页面，不据此直接断言转化原因。',
+          '核对详情页及客户反馈，确认质量或内容问题后决定整改。',
+          '下个可比周期复核评分、评论样本与订单转化','analysis'));
+    }
+    if(refundRule!=null&&Number.isFinite(Number(refundRule))){
+      rankHealth(healthRows.filter(x=>Number.parseFloat(x.cols['退款率'])>Number(refundRule)))
+        .forEach(x=>add('中','单一来源：报表退款率超过规则',
+          `${x.store||''} · ${x.asin}：${latestDay} 报表退款率 ${x.cols['退款率']}；规则 ${refundRule}%`,
+          '这是领星产品表现字段；退款金额、退款订单和退货件数可能有不同分母，须先查报表定义和售后原因。',
+          '核对退款/退货明细和客户反馈，再判断质量、预期或物流问题。',
+          '下个可比周期按相同分母复核退款率与售后原因','analysis'));
+    }
   }
   if(verifiedDays.length>=14){
     const recent=new Set(verifiedDays.slice(-7)), previous=new Set(verifiedDays.slice(-14,-7));
@@ -5798,7 +5837,8 @@ function showFolderWarnings(warnings){
 function exportJSON(){
   const data={tasks:load(K.tasks,[]),stock:load(K.stock,[]),ad:load(K.ad,{detail:[]}),perf:load(K.perf,{detail:[]}),profit:load(K.profit,{detail:[]}),searchTerms:load(K.searchTerms,[]),plan:load(K.plan,[]),processedRange:load(K.processedRange,{}),sourceRange:load(K.sourceRange,{}),track:load(K.track,null),
     decisionStatus:load(K.decisionStatus,{}),decisionLog:load(K.decisionLog,[]),
-    rules:{adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),invReorderDays:load(K.invReorderDays,null)},
+    rules:{adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),invReorderDays:load(K.invReorderDays,null),
+      healthMinRating:load(K.healthMinRating,null),healthMaxRefundRate:load(K.healthMaxRefundRate,null)},
     exportedAt:new Date().toISOString()};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
@@ -5827,6 +5867,8 @@ function importJSON(e){
         if(d.rules.adTarget!=null)save(K.adTarget,d.rules.adTarget);
         if(d.rules.profitMinMargin!=null)save(K.profitMinMargin,d.rules.profitMinMargin);
         if(d.rules.invReorderDays!=null)save(K.invReorderDays,d.rules.invReorderDays);
+        if(d.rules.healthMinRating!=null)save(K.healthMinRating,d.rules.healthMinRating);
+        if(d.rules.healthMaxRefundRate!=null)save(K.healthMaxRefundRate,d.rules.healthMaxRefundRate);
       }
       save(K.init,"1");
       save(K.lastSync,{at:Date.now(),source:"导入备份 JSON",main:"本地 Excel"});
@@ -5893,7 +5935,7 @@ function closeModal(){document.getElementById("clearMask").classList.remove("sho
 document.getElementById("clearOk").onclick=()=>{ if(modalAction)modalAction(); closeModal(); };
 function clearAll(){
   openModal("清空全部本地数据","此操作将删除本机浏览器的销售、库存、利润、广告、搜索词、产品规划及决策复盘记录（不含 Excel 源文件），且无法撤销。建议先「导出」备份。",()=>{
-    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.lastSync,K.timeRange,K.processedRange,K.sourceRange,K.decisionStatus,K.decisionLog].forEach(k=>localStorage.removeItem(k));
+    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.healthMinRating,K.healthMaxRefundRate,K.lastSync,K.timeRange,K.processedRange,K.sourceRange,K.decisionStatus,K.decisionLog].forEach(k=>localStorage.removeItem(k));
     save(K.init,"1");renderAll();toast("已清空全部本地数据");
     const badge=$("#dataBadge"); badge.classList.remove("on"); $("#dataBadgeText").textContent="数据源：本地 Excel";
   });
@@ -6092,7 +6134,7 @@ if(sessionStorage.getItem('__amz_zk_hard_refresh')==='1'){
   var FKEY='wb_amz_zk_ldrFailAt';
   var DEFAULT='.';
   var LEGACY_DEFAULT='https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main';
-  var EMB_VER='20261230.0829-3cf2496f';
+  var EMB_VER='20261230.0837-3238d1b6';
   var ldt=document.getElementById('ldt');
   function stat(s){ try{ if(ldt) ldt.textContent=s; }catch(e){} }
   function render(html){

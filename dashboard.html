@@ -926,6 +926,7 @@
     <div class="row-end"><button class="rowbtn" type="button" onclick="exportDecisionCards()">导出决策清单 XLSX</button></div>
     <h3>优先处理的问题</h3>
     <div id="decisionIssues" class="decision-grid"></div>
+    <div class="card" id="decisionActivity" style="padding:16px;margin-bottom:16px"></div>
     <h3>取数计划</h3>
     <div class="card" id="decisionSources"></div>
   </section>
@@ -1533,7 +1534,8 @@ const K={tasks:PREFIX+"tasks",stock:PREFIX+"stock",ad:PREFIX+"ad",perf:PREFIX+"p
   timeRange:PREFIX+"timeRange",salesTargetDaily:PREFIX+"salesTargetDaily",salesTargetCvr:PREFIX+"salesTargetCvr",
   invWindow:PREFIX+"invWindow",invTargetMonths:PREFIX+"invTargetMonths",invSafety:PREFIX+"invSafety",invReorderDays:PREFIX+"invReorderDays",invStaleDays:PREFIX+"invStaleDays",profitMinMargin:PREFIX+"profitMinMargin",mine:PREFIX+"mine",cloudAuto:PREFIX+"cloudAuto",localSource:PREFIX+"localSource",
   processedRange:PREFIX+"processedRange",sourceRange:PREFIX+"sourceRange",promo:PREFIX+"promo",promoWindow:PREFIX+"promoWindow",profitDiff:PREFIX+"profitDiff",cloudUploadedAt:PREFIX+"cloudUploadedAt",track:PREFIX+"track",dataBaseUrl:PREFIX+"dataBaseUrl",analysis:PREFIX+"analysis",
-  lxBridgeUrl:PREFIX+"lxBridgeUrl",lxDays:PREFIX+"lxDays",lxDatasets:PREFIX+"lxDatasets",lxIncludeToday:PREFIX+"lxIncludeToday",lxLoadAfterSync:PREFIX+"lxLoadAfterSync",lxPublish:PREFIX+"lxPublish"};
+  lxBridgeUrl:PREFIX+"lxBridgeUrl",lxDays:PREFIX+"lxDays",lxDatasets:PREFIX+"lxDatasets",lxIncludeToday:PREFIX+"lxIncludeToday",lxLoadAfterSync:PREFIX+"lxLoadAfterSync",lxPublish:PREFIX+"lxPublish",
+  decisionStatus:PREFIX+"decisionStatus",decisionLog:PREFIX+"decisionLog"};
 function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;}}
 function loadNum(k,def){const v=Number(load(k,def));return isNaN(v)?def:v;}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){console.warn('localStorage save failed',k,e.message);}}
@@ -5203,9 +5205,21 @@ function exportPromoCSV(){
 /* ===================== 渲染全部 ===================== */
 /* ===================== 运营决策中心 ===================== */
 let decisionIssuesState=[];
+function decisionSetStatus(index,status){
+  const issue=decisionIssuesState[index];
+  if(!issue||!['待决策','采纳','暂缓','已执行'].includes(status))return;
+  const all=load(K.decisionStatus,{});
+  all[issue.id]={status,updatedAt:new Date().toISOString()};
+  save(K.decisionStatus,all);
+  const log=load(K.decisionLog,[]);
+  log.push({id:issue.id,title:issue.title,status,at:new Date().toISOString(),evidence:issue.evidence});
+  save(K.decisionLog,log.slice(-500));
+  renderDecision();
+}
 function exportDecisionCards(){
   if(typeof XLSX==='undefined'){toast('表格导出组件未加载');return;}
-  const rows=decisionIssuesState.map(x=>({优先级:x.level,问题:x.title,证据:x.evidence,待验证原因:x.hypothesis,建议:x.action,复盘指标:x.review,状态:'待决策'}));
+  const state=load(K.decisionStatus,{});
+  const rows=decisionIssuesState.map(x=>({优先级:x.level,问题:x.title,证据:x.evidence,待验证原因:x.hypothesis,建议:x.action,复盘指标:x.review,状态:(state[x.id]||{}).status||'待决策'}));
   if(!rows.length){toast('当前没有可导出的已核实问题');return;}
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);
   XLSX.utils.book_append_sheet(wb,ws,'运营决策');
@@ -5221,7 +5235,8 @@ function renderDecision(){
   const spans=quality.spans.map(x=>`${x.name}：${x.count?x.start+' ~ '+x.end:'无记录'}`).join('；');
   coverage.innerHTML=`<b>${quality.ok?'✓ 所选时段的核心数据已对齐':'⚠ 暂停跨模块判断'}</b><div class="mini">${esc(spans)}</div>${quality.ok?'':`<div style="color:var(--red)">${esc(quality.reasons.join('；'))}</div>`}`;
   const issues=[];
-  const add=(level,title,evidence,hypothesis,action,review,go)=>issues.push({level,title,evidence,hypothesis,action,review,go});
+  const add=(level,title,evidence,hypothesis,action,review,go)=>issues.push({
+    id:title+'|'+go+'|'+evidence.split('：')[0],level,title,evidence,hypothesis,action,review,go});
   // A missing independent profit report must not hide verified sales observations.
   // These cards use only the product-performance source and make no profit claim.
   const perfRaw=load(K.perf,{}), perfRows=(perfRaw.detail||[])
@@ -5274,16 +5289,27 @@ function renderDecision(){
   issues.sort((a,b)=>(a.level==='高'?0:1)-(b.level==='高'?0:1));
   decisionIssuesState=issues.slice(0,30);
   const host=$('#decisionIssues');
-  host.innerHTML=issues.length?issues.slice(0,30).map(x=>`<article class="decision-card"><h4>${x.level==='高'?'🔴':'🟠'} ${esc(x.title)}</h4><p><b>证据：</b>${esc(x.evidence)}</p><p><b>待验证原因：</b>${esc(x.hypothesis)}</p><p><b>建议：</b>${esc(x.action)}</p><p class="mini"><b>复盘：</b>${esc(x.review)} · 状态：待决策</p><button class="rowbtn" type="button" onclick="switchTab('${x.go}')">查看相关模块</button></article>`).join(''):`<div class="card" style="padding:16px">${quality.ok?'在当前规则下未发现可核实的优先问题。':'当前范围没有足够的单模块数据；跨模块判断仍暂停。先按下方计划补齐数据。'}</div>`;
+  const state=load(K.decisionStatus,{});
+  host.innerHTML=issues.length?issues.slice(0,30).map((x,i)=>`<article class="decision-card"><h4>${x.level==='高'?'🔴':'🟠'} ${esc(x.title)}</h4><p><b>证据：</b>${esc(x.evidence)}</p><p><b>待验证原因：</b>${esc(x.hypothesis)}</p><p><b>建议：</b>${esc(x.action)}</p><p class="mini"><b>复盘：</b>${esc(x.review)} · 状态：${esc((state[x.id]||{}).status||'待决策')}</p><button class="rowbtn" type="button" onclick="switchTab('${x.go}')">查看相关模块</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'采纳')">采纳</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'暂缓')">暂缓</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'已执行')">标记已执行</button></article>`).join(''):`<div class="card" style="padding:16px">${quality.ok?'在当前规则下未发现可核实的优先问题。':'当前范围没有足够的单模块数据；跨模块判断仍暂停。先按下方计划补齐数据。'}</div>`;
+  const activity=load(K.decisionLog,[]).slice(-8).reverse();
+  $('#decisionActivity').innerHTML='<b>决策记录</b><div class="mini">状态由操作者手动标记；“已执行”不代表工作台已修改领星或亚马逊。</div>'+
+    (activity.length?activity.map(x=>`<div class="decision-source">${esc(x.at.slice(0,16).replace('T',' '))} · ${esc(x.title)} · ${esc(x.status)}</div>`).join(''):'<div class="mini">暂无记录</div>');
+  const adRows=(load(K.ad,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
+  const profitRows=(load(K.profit,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
+  const stockRows=load(K.stock,[]).filter(isOwned);
+  const stockDated=stockRows.length&&stockRows.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.snapshotDate||'')));
+  const terms=load(K.searchTerms,[]),promo=load(K.promo,{});
   const sources=[
-    ['商品表现','ASIN / SKU 日粒度；销售额、订单、访客、转化率','领星 → 统计 → 产品表现','已确认页面，导出筛选仍需逐次核验'],
-    ['广告表现与搜索词','活动 / ASIN / 搜索词；展现、点击、花费、归因销售','领星广告 → 广告报表与搜索词','部分账号仅有部分广告活动权限'],
-    ['SKU 利润与费用','销售、退款、平台费、物流、广告费、毛利','领星 → 统计 → 订单利润 / 结算利润','需确认费用口径和结算滞后'],
-    ['FBA 库存与补货','可售、在途、库龄、销量、交期、安全库存、快照日期','领星 → FBA / 库存 / 补货建议','当前库存无快照日期，暂不与广告自动联动'],
-    ['详情页与账号健康','Buy Box、评分、退货原因、抑制、绩效通知','领星或 Seller Central 对应模块','未接入，不能自动归因'],
-    ['市场与竞品','搜索需求、份额、价格、类目及竞品动态','品牌分析 / 卖家精灵或授权工具','待授权和口径校准']
+    ['经营驾驶舱',quality.ok?'可比':'缺关键来源','净销售、贡献利润、现金和账号风险','产品表现 + 利润 + 库存'],
+    ['增长诊断',perfRows.length?'部分可用':'缺数据','店铺×ASIN×日的销售、Sessions、转化及 Buy Box','统计 → 产品表现；缺 Buy Box 时补业务报告'],
+    ['利润桥',profitRows.length?'部分可用':'缺数据','平台费、履约、仓储、广告、采购、头程及结算差异','统计 → 订单利润 / 结算利润'],
+    ['广告增量',adRows.length&&terms.length?'部分可用':adRows.length?'缺搜索词':'缺数据','活动、广告商品、搜索词与自然订单的可比范围','广告 → 搜索词 / 投放位置报表'],
+    ['库存与现金',stockDated?'部分可用':'缺快照/数据','可售、在途、库龄、交期、采购成本与现金占用','统计 → 库存报表；FBA → 补货建议'],
+    ['商品健康',perfRows.some(x=>x.cols&&x.cols['评分']!=null)?'部分可用':'缺数据','Buy Box、抑制、评分、退货原因、账号绩效','Listing / 售后 / Seller Central'],
+    ['市场与新品','缺数据','搜索需求、份额、竞品价格与新品测试','品牌分析 / 已授权研究工具'],
+    ['执行复盘',activity.length?'有人工记录':'待建立','审批、实际动作、对照范围、结果与回滚','本页决策记录；外部执行器尚未接入']
   ];
-  $('#decisionSources').innerHTML=sources.map(x=>`<div class="decision-source"><b>${esc(x[0])}</b> · ${esc(x[1])}<div class="mini">查找入口：${esc(x[2])}；${esc(x[3])}</div></div>`).join('');
+  $('#decisionSources').innerHTML='<b>八个运营模块的数据状态</b>'+sources.map(x=>`<div class="decision-source"><b>${esc(x[0])}</b> · ${esc(x[1])}<div class="mini">需要：${esc(x[2])}；入口：${esc(x[3])}</div></div>`).join('');
 }
 
 function renderAll(){

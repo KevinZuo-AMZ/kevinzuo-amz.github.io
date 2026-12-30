@@ -58,11 +58,13 @@ def main() -> None:
     render_index(PUBLIC / "index.html", public, version)
     write_site(LOCAL, source, version)
     write_site(PUBLIC, public, version)
-    for relative in ("src/live-dashboard.html", "src/build_dashboard.py", "dashboard.html", "index.html", "version.json"):
+    for relative in ("src/live-dashboard.html", "src/build_dashboard.py", "src/plan_data_collection.py",
+                     "dashboard.html", "index.html", "version.json"):
         target = DELIVERY / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(LOCAL / relative, target)
     copy2(LOCAL / "src/build_dashboard.py", PUBLIC / "src/build_dashboard.py")
+    copy2(LOCAL / "src/plan_data_collection.py", PUBLIC / "src/plan_data_collection.py")
     with ZipFile(ROOT / "outputs/A-AMZ-Manager-决策工作台.zip", "w", ZIP_DEFLATED) as archive:
         for file in sorted(DELIVERY.rglob("*")):
             if file.is_file():

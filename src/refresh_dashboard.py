@@ -112,7 +112,8 @@ def to_num(v):
     except Exception:
         return 0.0
 
-LOADER_REMOTE_DEFAULT = "https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main"
+LOADER_REMOTE_DEFAULT = "."
+LOADER_LEGACY_DEFAULT = "https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main"
 
 def build_loader(full_html, ver):
     """把完整看板 HTML 包成「自更新加载器」index.html（v2 秒开版）：
@@ -145,6 +146,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
   var KEY='wb_amz_zk_dataBaseUrl';
   var FKEY='wb_amz_zk_ldrFailAt';
   var DEFAULT='__REMOTE__';
+  var LEGACY_DEFAULT='__LEGACY__';
   var EMB_VER='__VER__';
   var ldt=document.getElementById('ldt');
   function stat(s){ try{ if(ldt) ldt.textContent=s; }catch(e){} }
@@ -173,6 +175,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
   var raw=null;
   try{ raw=lsGet(KEY); }catch(e){}
   var base=((raw==null?'':String(raw)).trim());
+  if(base===LEGACY_DEFAULT) base=DEFAULT;
   // 不写 localStorage：看板 dataUrl() 会把「JSON 格式的默认地址」视为污染态删除，
   // 加载器写回会造成写/删震荡；且 base 有 DEFAULT 兜底，零配置不受影响。
   if(!base) base=DEFAULT;
@@ -209,7 +212,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
 </script>
 </body>
 </html>
-""".replace("__FULL__", full_html).replace("__REMOTE__", LOADER_REMOTE_DEFAULT).replace("__VER__", ver)
+""".replace("__FULL__", full_html).replace("__REMOTE__", LOADER_REMOTE_DEFAULT).replace("__LEGACY__", LOADER_LEGACY_DEFAULT).replace("__VER__", ver)
 
 
 def utc_now():

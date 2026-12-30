@@ -578,11 +578,7 @@ async function clickText(page, text, timeout = 8000) {
 
 // 设置日期范围：领星日期框为只读式，fill 不可靠 → 一律走日历面板点选（见 setRangeViaCalendar）。
 // 日期范围可由命令行参数覆盖（--end / --days / --range），否则默认「截至今天的前 N 天」。
-async function setRangeDays(page, reportDays) {
-  // 进入本函数前已通过 waitForDateInputs 门禁，但设置粒度可能触发重渲染；
-  // 这里再兜底等一次日期框出现，避免在弱网/重渲染间隙点不到 .el-range-input。
-  await waitForDateInputs(page, 30000);
-
+function expectedRange(reportDays) {
   // 生效的天数：命令行 --days 优先，否则用报表自身配置的天数
   const days = (globalDaysOverride != null) ? globalDaysOverride : reportDays;
 
@@ -598,6 +594,24 @@ async function setRangeDays(page, reportDays) {
     start = new Date(end); start.setDate(end.getDate() - (days - 1));
   }
   const sStr = fmtDate(start), eStr = fmtDate(end);
+  return { start, end, sStr, eStr, days };
+}
+
+async function assertExactRange(page, reportDays, stage) {
+  const { sStr, eStr } = expectedRange(reportDays);
+  const { v0, v1 } = await readRangeInputs(page);
+  if (v0 !== sStr || v1 !== eStr) {
+    const error = new Error('日期范围在' + stage + '发生变化：预期 ' + sStr + ' ~ ' + eStr + '，实际 ' + (v0 || '?') + ' ~ ' + (v1 || '?'));
+    error.code = 'DATE_RESET';
+    throw error;
+  }
+  console.log('  ✓ ' + stage + '日期仍精确匹配 ' + sStr + ' ~ ' + eStr);
+}
+
+async function setRangeDays(page, reportDays) {
+  // 粒度或导出面板可能重渲染日期控件，每次设置和确认前均校验确切起止日。
+  await waitForDateInputs(page, 30000);
+  const { start, end, sStr, eStr, days } = expectedRange(reportDays);
   let scopeDesc;
   if (globalRangeStart && globalRangeEnd) scopeDesc = '指定区间';
   else if (globalEndDate) scopeDesc = '截至 ' + eStr + ' 的前 ' + days + ' 天';
@@ -975,7 +989,7 @@ async function clickStep(page, s) {
 
 // 依次回放导出序列；每个步骤都允许短暂重试，避免面板/选项弹出慢导致一次点不中。
 // 最后一步（立即下载）轮询等待文件生成后再点。
-async function runExportSequence(page, seq) {
+async function runExportSequence(page, seq, report) {
   let ok = false;
   for (let k = 0; k < seq.length; k++) {
     const step = seq[k];
@@ -988,6 +1002,9 @@ async function runExportSequence(page, seq) {
     const attempts = isLast ? 180 : (isExportConfirm ? 40 : 6);
     const interval = isLast ? 1000 : 700;
     for (let t = 0; t < attempts; t++) {
+      if (isExportConfirm && report.needsDateRange !== false) {
+        await assertExactRange(page, report.days, '点击导出确认前');
+      }
       if (isExportConfirm) {
         try {
           await page.evaluate(() => {
@@ -1510,20 +1527,13 @@ async function exportOne(page, r) {
     await setDisplayGranularity(page, r);
   }
 
-  // 6.5) 防回退：切换右侧展示粒度可能让报表重渲染并把日期框重置；此处无聚焦地读取两输入框，
-  //      若发现为空则重新设置日期范围（不依赖聚焦，避免触发日历控件重置）。仅 select 型适用。
-  if (r.granularityMode === 'select' && r.granularityText) {
-    const rangeStill = await page.evaluate(() => {
-      const ins = document.querySelectorAll('.el-range-input');
-      if (ins.length < 2) return false;
-      const a = (ins[0].value || '').trim(), b = (ins[1].value || '').trim();
-      return a.length > 0 && b.length > 0;
-    }).catch(() => false);
-    if (!rangeStill) {
-      console.log('  ⚠ 切换粒度后日期框被重置，重新设置日期范围...');
+  // 6.5) 展示粒度等控件可能将日期重置为另一段非空区间，故必须比较确切日期。
+  if (r.needsDateRange !== false) {
+    try { await assertExactRange(page, r.days, '粒度设置后'); }
+    catch (error) {
+      if (error.code !== 'DATE_RESET') throw error;
+      console.log('  ⚠ ' + error.message + '，重新设置日期范围...');
       await setRangeDays(page, r.days);
-    } else {
-      console.log('  ✓ 切换粒度后日期范围仍有效');
     }
   }
 
@@ -1552,9 +1562,22 @@ async function exportOne(page, r) {
 
   // 8) 按录制轨迹回放出导出处（下载图标→选店铺/模板→导出→立即下载）
   //    下载已由启动时 CDP 接管、直接写到磁盘（_lxTmpDir），与浏览器存活解耦；浏览器即使闪退，文件已在硬盘。
-  const dlStart = Date.now();
-  console.log('  → 已触发导出序列，CDP 正在把文件直写磁盘，等待落盘（浏览器闪退也不影响）...');
-  const dlOk = await runExportSequence(page, r.exportSeq);
+  let dlStart = Date.now(), dlOk = false;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (r.needsDateRange !== false) await assertExactRange(page, r.days, '打开导出面板前');
+    try {
+      dlStart = Date.now();
+      dlOk = await runExportSequence(page, r.exportSeq, r);
+      break;
+    } catch (error) {
+      if (error.code !== 'DATE_RESET' || attempt === 3) throw error;
+      console.log('  ⚠ 导出面板使日期回退，关闭面板并重设（第 ' + attempt + ' 次）');
+      await page.keyboard.press('Escape').catch(() => {});
+      await page.evaluate(() => document.body.click()).catch(() => {});
+      await setRangeDays(page, r.days);
+    }
+  }
+  console.log('  → 导出序列已结束，正在等待本次文件落盘...');
   if (!dlOk) throw new Error('导出序列未完整执行：' + r.name);
 
   // 9) 轮询磁盘：找出"本次导出后新落下的" xlsx（mtime 晚于触发时刻、大小稳定、且为合法 xlsx）→ 改名归位到目标文件名

@@ -1539,9 +1539,9 @@ const K={tasks:PREFIX+"tasks",stock:PREFIX+"stock",ad:PREFIX+"ad",perf:PREFIX+"p
 function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch(e){return def;}}
 function loadNum(k,def){const v=Number(load(k,def));return isNaN(v)?def:v;}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){console.warn('localStorage save failed',k,e.message);}}
-// 远程数据网址：看板从固定网址读取 amz-data.json / cloud-status.json（免重新发布自动更新）。
-// 未配置时默认走 GitHub raw；远程不可达时 syncFromCloud 会自动回退部署包内 ./amz-data.json 副本。
-const DATA_URL_DEFAULT='https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main';
+// 默认读取当前部署目录中的数据；只有用户明确配置时才访问远程数据目录。
+const DATA_URL_DEFAULT='.';
+const LEGACY_DATA_URL_DEFAULT='https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main';
 function dataUrl(path){
   let b='';
   try{
@@ -1550,10 +1550,11 @@ function dataUrl(path){
       try{ b=(JSON.parse(raw)||'').trim(); }
       catch(e){ b=(raw||'').trim(); } // 旧加载器(v1)写入的裸字符串，直接可用。
       // ⚠️ 切勿把裸字符串写回 JSON——线上 v1 加载器只认裸字符串，写成 JSON 它会拉取失败、永远退回旧版。
-      if(b===DATA_URL_DEFAULT && raw.trim().charAt(0)==='"'){
+      if(b===LEGACY_DATA_URL_DEFAULT && raw.trim().charAt(0)==='"'){
         // 「JSON 格式的默认地址」属污染态（早期版本自愈误写）：删除，v1 加载器下次打开会自己写裸串。
         try{ localStorage.removeItem(K.dataBaseUrl); }catch(e2){}
       }
+      if(b===LEGACY_DATA_URL_DEFAULT) b=DATA_URL_DEFAULT;
     }
   }catch(e){}
   if(!b) b=DATA_URL_DEFAULT;
@@ -4063,7 +4064,7 @@ function renderAdProductRank(ads,target,planMap){
 /* ===================== 广告优化引擎（已植入工作台，随源数据自动重算） ===================== */
 // 引擎快照（来自 ad-optimization.json）：方法论 / 决策规则 / 基线诊断。延迟读取，避免与脚本加载顺序耦合。
 let _ENG_SNAP=null;
-function engSnap(){ if(_ENG_SNAP===null){ try{ const el=document.getElementById('adEngineSnapshot'); const raw=el?JSON.parse(el.textContent):null; _ENG_SNAP= raw? (raw.adOptimization||raw) : false; }catch(e){ console.warn('广告引擎快照解析失败',e); _ENG_SNAP=false; } } return _ENG_SNAP||null; }
+function engSnap(){ return null; }
 
 // 用户 ROLES → 引擎策略
 const ENG_STRATEGY={ profit_core:'PROFIT', profit_growth:'PROFIT', clearance:'LIQUIDATION', seasonal_clear:'LIQUIDATION', new_launch:'LAUNCH', bestseller_push:'LAUNCH', sales_growth:'GROWTH', share_grab:'GROWTH', traffic_driver:'GROWTH', bundle:'GROWTH', defense:'DEFEND', rank_hold:'DEFEND', brand_defense:'DEFEND', maintain:'DEFEND', test:'TEST', longtail:'TEST' };
@@ -5263,8 +5264,9 @@ function renderDecision(){
       });
   }
   if(quality.ok){
-    const minMargin=loadNum(K.profitMinMargin,0)/100;
-    const acosTarget=loadNum(K.adTarget,25)/100;
+    const marginRule=load(K.profitMinMargin,null), acosRule=load(K.adTarget,null);
+    const minMargin=(marginRule==null?0:Number(marginRule))/100;
+    const acosTarget=acosRule==null?null:Number(acosRule)/100;
     const stockRows=load(K.stock,[]).filter(isOwned);
     const stockVerified=stockRows.length>0&&stockRows.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.snapshotDate||'')))&&stockRows.every(x=>Math.abs((new Date(x.snapshotDate)-new Date(quality.spans[1].end))/DAY)<=2);
     const invByAsin=stockVerified?new Map(s.inventory.filter(x=>x.asin).map(x=>[String(x.asin).toUpperCase(),x])):new Map();
@@ -5279,12 +5281,12 @@ function renderDecision(){
       if(ad.spend>0&&ad.clicks>0&&ad.sales===0){
         add('中','广告有花费但无归因销售',`${asin}：花费 ${money(ad.spend)}；点击 ${fmt(ad.clicks)}；广告销售额 0`,'可能是流量匹配、详情页转化或归因延迟。','先查搜索词、投放位置、商品页面和归因窗口，再决定否词或出价。','下个可比周期核对点击、订单和贡献利润','ads');
       }
-      if(ad.sales>0&&ad.spend/ad.sales>acosTarget){
+      if(acosTarget!=null&&Number.isFinite(acosTarget)&&ad.sales>0&&ad.spend/ad.sales>acosTarget){
         add('中','广告 ACOS 超出目标',`${asin}：ACOS ${pct(ad.spend/ad.sales)}；目标 ${pct(acosTarget)}；花费 ${money(ad.spend)}`,'广告效率偏离目标；仍需结合自然销售和毛利判断是否值得保留。','按搜索词和商品利润拆解，确认增长阶段与可接受获客成本。','下个可比周期核对贡献利润和自然订单','adopt');
       }
     }
     const low=s.products.filter(x=>x.sales>0&&x.margin<minMargin).sort((a,b)=>a.margin-b.margin).slice(0,10);
-    low.forEach(x=>add('高','商品毛利低于规则',`${x.name||x.sku}：毛利率 ${pct(x.margin)}；目标 ${pct(minMargin)}；销售额 ${money(x.sales)}`,'可能由售价、费用、广告或促销造成；当前聚合数据不足以判因。','查看 SKU 级费用和价格历史，建立利润桥后决定调价或控费。','按相同费用口径复核 SKU 毛利率','profit'));
+    low.forEach(x=>add('高',marginRule==null?'商品毛利为负':'商品毛利低于规则',`${x.name||x.sku}：毛利率 ${pct(x.margin)}；${marginRule==null?'':`目标 ${pct(minMargin)}；`}销售额 ${money(x.sales)}`,'可能由售价、费用、广告或促销造成；当前聚合数据不足以判因。','查看 SKU 级费用和价格历史，建立利润桥后决定调价或控费。','按相同费用口径复核 SKU 毛利率','profit'));
   }
   issues.sort((a,b)=>(a.level==='高'?0:1)-(b.level==='高'?0:1));
   decisionIssuesState=issues.slice(0,30);
@@ -5318,7 +5320,8 @@ function renderAll(){
   const cnt=s.inventory.length+s.products.length+s.ads.length+load(K.searchTerms,[]).length+load(K.plan,[]).length;
   const dot=$("#exportDot");
   if(cnt>=20){ if(dot) dot.classList.add("show"); } else { if(dot) dot.classList.remove("show"); }
-  const baseUrl = load(K.dataBaseUrl, '') || DATA_URL_DEFAULT;
+  const configuredBase = load(K.dataBaseUrl, '');
+  const baseUrl = configuredBase && configuredBase !== LEGACY_DATA_URL_DEFAULT ? configuredBase : DATA_URL_DEFAULT;
   const lastSync=load(K.lastSync,null);
   $("#footInfo").textContent = lastSync&&lastSync.main==='领星 API'
     ? '数据源：领星 API · 本机连接器'

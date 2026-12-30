@@ -1350,6 +1350,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
         <span>AppSecret 由本机连接器从项目 <code>.env</code> 读取；网页不会读取或保存领星凭证。配对码仅保留在当前浏览器标签页。</span>
       </div>
+      <div class="mini" style="margin:8px 0 12px;color:var(--amber)">此面板仅供已单独安装领星 OpenAPI 本机连接器的环境使用；当前交付包未包含该连接器。领星网页导出无需配置 API 或 MCP，也不通过此面板操作已登录的 Chrome。</div>
       <div class="lx-form-grid">
         <label class="lx-field">
           <span>本机连接地址</span>
@@ -6000,7 +6001,7 @@ if(sessionStorage.getItem('__amz_zk_hard_refresh')==='1'){
   var FKEY='wb_amz_zk_ldrFailAt';
   var DEFAULT='.';
   var LEGACY_DEFAULT='https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main';
-  var EMB_VER='20261230.1100-694562e8';
+  var EMB_VER='20261230.1148-1f684ec9';
   var ldt=document.getElementById('ldt');
   function stat(s){ try{ if(ldt) ldt.textContent=s; }catch(e){} }
   function render(html){

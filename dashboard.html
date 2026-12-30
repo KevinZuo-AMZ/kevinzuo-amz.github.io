@@ -5344,24 +5344,44 @@ function renderDecision(){
         '核对最新库存快照、在途和到仓时间，再决定补货及广告流量安排。',
         '下一次库存快照复核可用量、在途与断货时间','inventory'));
   }
-  if(!quality.ok&&verifiedDays.length>=14){
+  if(verifiedDays.length>=14){
     const recent=new Set(verifiedDays.slice(-7)), previous=new Set(verifiedDays.slice(-14,-7));
     const products=new Map();
     verifiedRows.forEach(x=>{
       if(!recent.has(x.date)&&!previous.has(x.date))return;
       const id=(x.store||'')+'|'+x.asin;
-      const row=products.get(id)||{asin:x.asin,store:x.store||'',name:x.name||x.asin,old:0,now:0,sessionsOld:0,sessionsNow:0};
-      if(recent.has(x.date)){row.now+=Number(x.sales)||0;row.sessionsNow+=Number(x.sessions)||0;}
-      else{row.old+=Number(x.sales)||0;row.sessionsOld+=Number(x.sessions)||0;}
+      const row=products.get(id)||{asin:x.asin,store:x.store||'',name:x.name||x.asin,old:0,now:0,
+        sessionsOld:0,sessionsNow:0,ordersOld:0,ordersNow:0,seenOld:new Set(),seenNow:new Set()};
+      if(recent.has(x.date)){
+        row.now+=Number(x.sales)||0;row.sessionsNow+=Number(x.sessions)||0;
+        row.ordersNow+=Number(x.orders)||0;row.seenNow.add(x.date);
+      }else{
+        row.old+=Number(x.sales)||0;row.sessionsOld+=Number(x.sessions)||0;
+        row.ordersOld+=Number(x.orders)||0;row.seenOld.add(x.date);
+      }
       products.set(id,row);
     });
-    [...products.values()].filter(x=>x.old>0&&x.now<x.old)
+    [...products.values()].filter(x=>x.seenOld.size===7&&x.seenNow.size===7&&x.old>0&&x.now<x.old)
       .sort((a,b)=>(b.old-b.now)-(a.old-a.now)).slice(0,3).forEach(x=>{
+        let driver='来源未足以分解',hypothesis='需先核对访客、订单与每单销售额的口径。';
+        if(x.sessionsOld>0&&x.ordersOld>0&&x.sessionsNow>=0){
+          const oldCvr=x.ordersOld/x.sessionsOld,newCvr=x.sessionsNow?x.ordersNow/x.sessionsNow:0;
+          const oldPerOrder=x.old/x.ordersOld,newPerOrder=x.ordersNow?x.now/x.ordersNow:oldPerOrder;
+          const parts=[
+            {name:'Sessions',delta:(x.sessionsNow-x.sessionsOld)*oldCvr*oldPerOrder,
+              note:'流量变化最大；核查曝光、广告覆盖、自然排名、可售及商品抑制。'},
+            {name:'订单转化',delta:x.sessionsNow*(newCvr-oldCvr)*oldPerOrder,
+              note:'转化变化最大；核查 Buy Box、售价、促销、评价及页面可购买状态。'},
+            {name:'每单销售额',delta:x.sessionsNow*newCvr*(newPerOrder-oldPerOrder),
+              note:'每单销售额变化最大；核查售价、折扣与商品组合。'}
+          ].sort((a,b)=>a.delta-b.delta);
+          if(parts[0].delta<0){driver=parts[0].name+' '+money(parts[0].delta);hypothesis=parts[0].note;}
+        }
         add('中','单一来源：商品销售额下降',
-          `${x.store?x.store+' · ':''}${x.asin}：前7个有数据日 ${money(x.old)}，近7个有数据日 ${money(x.now)}；Sessions ${fmt(x.sessionsOld)} → ${fmt(x.sessionsNow)}`,
-          '可能与流量、可售性、价格或转化变化有关；现有数据不能确定原因。',
-          '查看该商品的流量、可售库存、Buy Box、价格和促销记录，再确定处理动作。',
-          '下一组7个有数据日复核销售额、Sessions和订单','sales');
+          `${x.store?x.store+' · ':''}${x.asin}：两期均有完整7日记录；销售额 ${money(x.old)} → ${money(x.now)}；Sessions ${fmt(x.sessionsOld)} → ${fmt(x.sessionsNow)}；订单 ${fmt(x.ordersOld)} → ${fmt(x.ordersNow)}；最大负向统计分量 ${driver}`,
+          hypothesis+' 这只是同一报表的变化分解，不能直接证明因果。',
+          '按分量优先核查相关模块，再与独立库存、广告和价格记录交叉验证后决定动作。',
+          '下一组可比7日复核销售额、Sessions、订单及每单销售额','sales');
       });
   }
   if(quality.ok){

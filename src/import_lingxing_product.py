@@ -129,15 +129,23 @@ def main(report, manifest, data_path):
         item['cpc'] = item['spend'] / item['clicks'] if item['clicks'] else 0
     data = json.loads(Path(data_path).read_text())
     start, end = spec['start_date'], spec['end_date']
-    # Replace the exact covered period, preserving all other historical rows.
-    data['perf']['detail'] = [x for x in data['perf']['detail'] if not start <= x['date'] <= end] + list(daily.values())
-    data['ad']['detail'] = [x for x in data['ad']['detail'] if not start <= x['date'] <= end] + ads
+    # Replace only the verified store/date scope. Other stores in the same period remain intact.
+    covered = set(spec['stores'])
+    keep = lambda x: not (start <= x['date'] <= end and x.get('store') in covered)
+    data['perf']['detail'] = [x for x in data['perf']['detail'] if keep(x)] + list(daily.values())
+    data['ad']['detail'] = [x for x in data['ad']['detail'] if keep(x)] + ads
     data['perf']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
     data['ad']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
     data['perf']['source'] = {'report': spec['report'], 'stores': spec['stores'],
                               'start_date': start, 'end_date': end,
                               'validation': spec['validation'],
                               'scope': spec.get('validated_scope', '')}
+    data['ad']['source'] = {'report': spec['report'], 'stores': spec['stores'],
+                            'start_date': start, 'end_date': end,
+                            'validation': spec['validation'],
+                            'derived_from': 'product_performance',
+                            'independent': False,
+                            'scope': spec.get('validated_scope', '')}
     data['_refreshedAt'] = dt.datetime.now(dt.timezone.utc).isoformat()
     Path(data_path).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     print(json.dumps(dict(stores=stores, date_min=min(dates), date_max=max(dates),

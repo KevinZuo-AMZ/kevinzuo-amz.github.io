@@ -3571,6 +3571,11 @@ function overviewDataQuality(s){
     return {name,start:dates[0]||'',end:dates[dates.length-1]||'',count:dates.length};
   });
   const reasons=[];
+  for(const [name,key] of sources){
+    const meta=load(key,{}).source;
+    if(!meta||meta.validation!=='passed')reasons.push(name+'缺少已对账的来源元数据');
+    if(name==='广告'&&meta&&meta.independent===false)reasons.push('广告汇总来自产品表现，缺独立广告报表');
+  }
   const missing=spans.filter(x=>!x.count).map(x=>x.name);
   if(missing.length)reasons.push('所选时段缺少'+missing.join('、')+'数据');
   if(!missing.length){

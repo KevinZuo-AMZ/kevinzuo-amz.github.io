@@ -5243,6 +5243,35 @@ function renderDecision(){
   const perfRaw=load(K.perf,{}), perfRows=(perfRaw.detail||[])
     .filter(x=>inRange(x.date,s.range)&&isOwned(x)&&x.asin&&x.asin!=='-');
   const perfDays=[...new Set(perfRows.map(x=>x.date))].sort();
+  const verifiedPerf=perfRaw.source&&perfRaw.source.validation==='passed';
+  if(verifiedPerf&&perfDays.length){
+    const scoped=perfRows.filter(x=>x.date>=perfRaw.source.start_date&&x.date<=perfRaw.source.end_date);
+    const scopedDays=[...new Set(scoped.map(x=>x.date))].sort();
+    const lastDays=new Set(scopedDays.slice(-7));
+    const byProduct=new Map();
+    scoped.filter(x=>lastDays.has(x.date)).forEach(x=>{
+      const key=(x.store||'')+'|'+x.asin;
+      const row=byProduct.get(key)||{store:x.store||'',asin:x.asin,name:x.name||x.asin,sales:0,gross:0};
+      row.sales+=Number(x.sales)||0;
+      row.gross+=Number(x.gross)||0;
+      byProduct.set(key,row);
+    });
+    [...byProduct.values()].filter(x=>x.sales>0&&x.gross<0)
+      .sort((a,b)=>a.gross-b.gross).slice(0,3).forEach(x=>add('高','单一来源：订单毛利润为负',
+        `${x.store} · ${x.asin}：近${lastDays.size}个有数据日销售额 ${money(x.sales)}，订单毛利润 ${money(x.gross)}（领星产品表现口径）`,
+        '可能与售价、促销、退款或费用有关；产品表现的订单毛利润不等同于最终结算贡献利润。',
+        '核对订单利润与结算费用明细，确认亏损来源和商品可售性，再决定调价或控费。',
+        '下个可比周期复核订单毛利润及独立结算利润','profit'));
+    const latestDay=scopedDays[scopedDays.length-1];
+    scoped.filter(x=>x.date===latestDay&&x.cols&&x.cols['可用库存']!=null&&String(x.cols['可用库存']).trim()!=='')
+      .filter(x=>Number(x.cols['可用库存'])===0&&(byProduct.get((x.store||'')+'|'+x.asin)||{}).sales>0)
+      .sort((a,b)=>(byProduct.get((b.store||'')+'|'+b.asin)||{}).sales-(byProduct.get((a.store||'')+'|'+a.asin)||{}).sales)
+      .slice(0,3).forEach(x=>add('高','单一来源：可用库存为零',
+        `${x.store||''} · ${x.asin}：${latestDay} 产品表现报表“可用库存”=0`,
+        '库存字段来自该日期的产品表现报表；可能存在数据同步延迟或其他仓库可售量。',
+        '核对最新库存快照、在途和到仓时间，再决定补货及广告流量安排。',
+        '下一次库存快照复核可用量、在途与断货时间','inventory'));
+  }
   if(!quality.ok&&perfDays.length>=14){
     const recent=new Set(perfDays.slice(-7)), previous=new Set(perfDays.slice(-14,-7));
     const products=new Map();
@@ -5311,7 +5340,11 @@ function renderDecision(){
     ['市场与新品','缺数据','搜索需求、份额、竞品价格与新品测试','品牌分析 / 已授权研究工具'],
     ['执行复盘',activity.length?'有人工记录':'待建立','审批、实际动作、对照范围、结果与回滚','本页决策记录；外部执行器尚未接入']
   ];
-  $('#decisionSources').innerHTML='<b>八个运营模块的数据状态</b>'+sources.map(x=>`<div class="decision-source"><b>${esc(x[0])}</b> · ${esc(x[1])}<div class="mini">需要：${esc(x[2])}；入口：${esc(x[3])}</div></div>`).join('');
+  $('#decisionSources').innerHTML='<b>八个运营模块的数据状态</b>'+sources.map(x=>`<div class="decision-source"><b>${esc(x[0])}</b> · ${esc(x[1])}<div class="mini">需要：${esc(x[2])}；入口：${esc(x[3])}</div></div>`).join('')+
+    '<details style="margin-top:12px"><summary>开源能力接入状态</summary><div class="mini" style="padding:10px 0">'+
+    '<div>方法已接入：<a href="https://github.com/nexscope-ai/eCommerce-Skills" target="_blank" rel="noopener">eCommerce-Skills</a> 的单位经济与增长诊断流程；结果仍取决于本店已核验数据。</div>'+
+    '<div>API 凭据到位后接入：<a href="https://github.com/amzn/selling-partner-api-models" target="_blank" rel="noopener">SP-API Models</a>、<a href="https://github.com/saleweaver/python-amazon-sp-api" target="_blank" rel="noopener">Python Amazon SP-API</a>、<a href="https://github.com/denisneuf/python-amazon-ad-api" target="_blank" rel="noopener">Python Amazon AD API</a>、<a href="https://github.com/KuudoAI/amazon-ads-mcp" target="_blank" rel="noopener">Amazon Ads MCP</a>。目前没有授权连接，页面不宣称已自动取数。</div>'+
+    '<div>实施参考：<a href="https://github.com/amzn/selling-partner-api-samples" target="_blank" rel="noopener">SP-API Samples</a>；资源索引：<a href="https://github.com/ScaleLeap/awesome-amazon-seller" target="_blank" rel="noopener">Awesome Amazon Seller</a>；PHP 客户端 <a href="https://github.com/jlevers/selling-partner-api" target="_blank" rel="noopener">Selling Partner API PHP</a> 与当前 Python 管线重复，暂未接入。</div></div></details>';
 }
 
 function renderAll(){

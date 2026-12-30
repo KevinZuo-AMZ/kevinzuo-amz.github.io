@@ -43,6 +43,12 @@ def number(value):
         return 0.0
 
 
+ATTRIBUTE_COLUMNS = ('SKU', 'MSKU', '评分', '评论数', 'Buybox赢得率',
+                     'FBA-可售', '可用库存', 'FBA库存可售天数',
+                     '订单毛利率', '结算毛利率', '退款率', 'CVR',
+                     '售价(总价)', '促销折扣', '大类排名', '小类排名')
+
+
 def main(report, manifest, data_path):
     spec = json.loads(Path(manifest).read_text())
     actual_sha = hashlib.sha256(Path(report).read_bytes()).hexdigest()
@@ -65,6 +71,7 @@ def main(report, manifest, data_path):
     stores = collections.Counter()
     dates = set()
     ignored = 0
+    latest_attributes = {}
     for row in records:
         day, store, asin = get(row, '日期'), get(row, '店铺'), get(row, 'ASIN')
         if not day:
@@ -94,6 +101,12 @@ def main(report, manifest, data_path):
             item[target] += number(get(row, source))
         if not item['name']:
             item['name'] = get(row, '品名')
+        attribute_key = (store, asin.upper())
+        previous = latest_attributes.get(attribute_key)
+        if previous is None or day >= previous[0]:
+            latest_attributes[attribute_key] = (day, {
+                name: get(row, name) for name in ATTRIBUTE_COLUMNS if get(row, name) not in ('', None)
+            })
         ads.append(dict(date=day, store=store, name=get(row, '品名') or get(row, '父ASIN'),
                         pasin=get(row, '父ASIN').upper(), asin=asin.upper(),
                         spend=number(get(row, '广告花费')), sales=number(get(row, '广告销售额')),
@@ -108,6 +121,10 @@ def main(report, manifest, data_path):
         raise ValueError('文件行数、销量或销售额与页面合计不符')
     for item in daily.values():
         item['cpc'] = item['adSpend'] / item['clicks'] if item['clicks'] else 0
+        latest_day, attributes = latest_attributes[(item['store'], item['asin'])]
+        if item['date'] == latest_day:
+            item['cols'] = attributes
+            item['attributeDate'] = latest_day
     for item in ads:
         item['cpc'] = item['spend'] / item['clicks'] if item['clicks'] else 0
     data = json.loads(Path(data_path).read_text())

@@ -924,7 +924,7 @@
     <div class="card decision-intro">以贡献利润、现金占用、可售性和账号风险为目标。建议需人工批准；数据缺失或范围不一致时明确标为待核查。</div>
     <div class="card" id="decisionCoverage"></div>
     <div id="decisionSummary" style="margin-bottom:16px"></div>
-    <div class="row-end"><button class="rowbtn" type="button" onclick="exportDecisionCards()">导出决策清单 XLSX</button></div>
+    <div class="row-end"><button class="rowbtn" type="button" onclick="exportDecisionCards()">导出决策与复盘记录 XLSX</button></div>
     <h3>优先处理的问题</h3>
     <div id="decisionIssues" class="decision-grid"></div>
     <div class="card" id="decisionActivity" style="padding:16px;margin-bottom:16px"></div>
@@ -5213,24 +5213,69 @@ function exportPromoCSV(){
 /* ===================== 渲染全部 ===================== */
 /* ===================== 运营决策中心 ===================== */
 let decisionIssuesState=[];
+let decisionReviewQueue=[];
+function decisionRuleSnapshot(){
+  return {adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),
+    invReorderDays:load(K.invReorderDays,null)};
+}
+function decisionNeedsReapproval(issue,record){
+  if(!record||record.status!=='采纳')return false;
+  return record.evidence!==issue.evidence||
+    JSON.stringify(record.rules||{})!==JSON.stringify(decisionRuleSnapshot());
+}
 function decisionSetStatus(index,status){
   const issue=decisionIssuesState[index];
-  if(!issue||!['待决策','采纳','暂缓','已执行'].includes(status))return;
+  if(!issue||!['采纳','暂缓','已执行'].includes(status))return;
   const all=load(K.decisionStatus,{});
-  all[issue.id]={status,updatedAt:new Date().toISOString()};
+  const previous=all[issue.id]||{};
+  if(['已执行','已复盘'].includes(previous.status)&&status!=='已执行'){
+    toast('已执行的决策只能进入复盘');return;
+  }
+  if(status==='已执行'&&(previous.status!=='采纳'||decisionNeedsReapproval(issue,previous))){
+    toast('请先根据当前证据和规则重新采纳');return;
+  }
+  let detail='';
+  if(status==='已执行'){
+    detail=window.prompt('记录实际执行的动作、对象和时间。仅作记录，不会修改领星或亚马逊数据：','')||'';
+    if(!detail.trim()){toast('未记录执行详情，状态未变更');return;}
+  }
+  const at=new Date().toISOString(),rules=decisionRuleSnapshot();
+  all[issue.id]={...previous,status,title:issue.title,evidence:issue.evidence,action:issue.action,
+    review:issue.review,rules,updatedAt:at,...(status==='已执行'?{executionDetail:detail.trim(),executedAt:at}:{})};
   save(K.decisionStatus,all);
   const log=load(K.decisionLog,[]);
-  log.push({id:issue.id,title:issue.title,status,at:new Date().toISOString(),evidence:issue.evidence});
-  save(K.decisionLog,log.slice(-500));
+  log.push({id:issue.id,title:issue.title,status,at,evidence:issue.evidence,action:issue.action,
+    rules,detail:detail.trim()});
+  save(K.decisionLog,log.slice(-1000));
+  renderDecision();
+}
+function decisionReviewRecorded(index){
+  const entry=decisionReviewQueue[index];
+  if(!entry)return;
+  const result=window.prompt('记录复盘结果、指标变化及是否需要回滚：','')||'';
+  if(!result.trim()){toast('未记录复盘结果，状态未变更');return;}
+  const all=load(K.decisionStatus,{}),record=all[entry.id];
+  if(!record||record.status!=='已执行')return;
+  const at=new Date().toISOString();
+  all[entry.id]={...record,status:'已复盘',reviewResult:result.trim(),reviewedAt:at,updatedAt:at};
+  save(K.decisionStatus,all);
+  const log=load(K.decisionLog,[]);
+  log.push({id:entry.id,title:record.title,status:'已复盘',at,evidence:record.evidence,
+    action:record.action,rules:record.rules,detail:result.trim()});
+  save(K.decisionLog,log.slice(-1000));
   renderDecision();
 }
 function exportDecisionCards(){
   if(typeof XLSX==='undefined'){toast('表格导出组件未加载');return;}
   const state=load(K.decisionStatus,{});
-  const rows=decisionIssuesState.map(x=>({优先级:x.level,问题:x.title,证据:x.evidence,待验证原因:x.hypothesis,建议:x.action,复盘指标:x.review,状态:(state[x.id]||{}).status||'待决策'}));
-  if(!rows.length){toast('当前没有可导出的已核实问题');return;}
-  const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb,ws,'运营决策');
+  const rows=decisionIssuesState.map(x=>({优先级:x.level,问题:x.title,证据:x.evidence,待验证原因:x.hypothesis,
+    建议:x.action,复盘指标:x.review,状态:decisionNeedsReapproval(x,state[x.id])?'待重新批准':(state[x.id]||{}).status||'待决策'}));
+  const history=load(K.decisionLog,[]).map(x=>({时间:x.at,问题:x.title,状态:x.status,
+    证据:x.evidence,建议:x.action||'',规则:JSON.stringify(x.rules||{}),执行或复盘记录:x.detail||''}));
+  if(!rows.length&&!history.length){toast('当前没有可导出的决策记录');return;}
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{说明:'当前筛选无问题'}]),'当前建议');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(history.length?history:[{说明:'暂无决策历史'}]),'决策历史');
   XLSX.writeFile(wb,'AMZ-运营决策-'+todayISO()+'.xlsx');
 }
 function decisionDates(key,range){
@@ -5348,10 +5393,26 @@ function renderDecision(){
   decisionIssuesState=issues.slice(0,30);
   const host=$('#decisionIssues');
   const state=load(K.decisionStatus,{});
-  host.innerHTML=issues.length?issues.slice(0,30).map((x,i)=>`<article class="decision-card"><h4>${x.level==='高'?'🔴':'🟠'} ${esc(x.title)}</h4><p><b>证据：</b>${esc(x.evidence)}</p><p><b>待验证原因：</b>${esc(x.hypothesis)}</p><p><b>建议：</b>${esc(x.action)}</p><p class="mini"><b>复盘：</b>${esc(x.review)} · 状态：${esc((state[x.id]||{}).status||'待决策')}</p><button class="rowbtn" type="button" onclick="switchTab('${x.go}')">查看相关模块</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'采纳')">采纳</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'暂缓')">暂缓</button> <button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'已执行')">标记已执行</button></article>`).join(''):`<div class="card" style="padding:16px">${quality.ok?'在当前规则下未发现可核实的优先问题。':'当前范围没有足够的单模块数据；跨模块判断仍暂停。先按下方计划补齐数据。'}</div>`;
+  host.innerHTML=issues.length?issues.slice(0,30).map((x,i)=>{
+    const record=state[x.id]||{},stale=decisionNeedsReapproval(x,record);
+    const label=stale?'待重新批准':record.status||'待决策';
+    const buttons=['已执行','已复盘'].includes(record.status)?'':
+      `<button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'采纳')">${stale?'重新采纳':'采纳'}</button> `+
+      `<button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'暂缓')">暂缓</button> `+
+      (record.status==='采纳'&&!stale?`<button class="rowbtn" type="button" onclick="decisionSetStatus(${i},'已执行')">记录实际执行</button>`:'');
+    return `<article class="decision-card"><h4>${x.level==='高'?'🔴':'🟠'} ${esc(x.title)}</h4>`+
+      `<p><b>证据：</b>${esc(x.evidence)}</p><p><b>待验证原因：</b>${esc(x.hypothesis)}</p>`+
+      `<p><b>建议：</b>${esc(x.action)}</p><p class="mini"><b>复盘：</b>${esc(x.review)} · 状态：${esc(label)}</p>`+
+      `<button class="rowbtn" type="button" onclick="switchTab('${x.go}')">查看相关模块</button> ${buttons}</article>`;
+  }).join(''):`<div class="card" style="padding:16px">${quality.ok?'在当前规则下未发现可核实的优先问题。':'当前范围没有足够的单模块数据；跨模块判断仍暂停。先按下方计划补齐数据。'}</div>`;
   const activity=load(K.decisionLog,[]).slice(-8).reverse();
-  $('#decisionActivity').innerHTML='<b>决策记录</b><div class="mini">状态由操作者手动标记；“已执行”不代表工作台已修改领星或亚马逊。</div>'+
-    (activity.length?activity.map(x=>`<div class="decision-source">${esc(x.at.slice(0,16).replace('T',' '))} · ${esc(x.title)} · ${esc(x.status)}</div>`).join(''):'<div class="mini">暂无记录</div>');
+  decisionReviewQueue=Object.entries(state).filter(([,x])=>x&&x.status==='已执行')
+    .map(([id,record])=>({id,record})).sort((a,b)=>String(b.record.executedAt||'').localeCompare(String(a.record.executedAt||'')));
+  $('#decisionActivity').innerHTML='<b>决策与复盘记录</b><div class="mini">“采纳”仅表示批准建议；“已执行”须填写实际动作记录，页面不会修改领星或亚马逊。</div>'+
+    (decisionReviewQueue.length?'<div class="mini" style="margin-top:8px">待复盘：</div>'+decisionReviewQueue.map((x,i)=>
+      `<div class="decision-source">${esc(x.record.title||x.id)} · ${esc(x.record.executionDetail||'')} `+
+      `<button class="rowbtn" type="button" onclick="decisionReviewRecorded(${i})">记录复盘</button></div>`).join(''):'')+
+    (activity.length?activity.map(x=>`<div class="decision-source">${esc(String(x.at||'').slice(0,16).replace('T',' '))} · ${esc(x.title)} · ${esc(x.status)}${x.detail?' · '+esc(x.detail):''}</div>`).join(''):'<div class="mini">暂无记录</div>');
   const adRows=(load(K.ad,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
   const profitRows=(load(K.profit,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
   const adMeta=load(K.ad,{}).source,profitMeta=load(K.profit,{}).source;
@@ -5699,7 +5760,10 @@ function showFolderWarnings(warnings){
 
 /* ===================== 导出 / 导入 / CSV ===================== */
 function exportJSON(){
-  const data={tasks:load(K.tasks,[]),stock:load(K.stock,[]),ad:load(K.ad,[]),perf:load(K.perf,{detail:[]}),profit:load(K.profit,{}),searchTerms:load(K.searchTerms,[]),plan:load(K.plan,[]),processedRange:load(K.processedRange,{}),sourceRange:load(K.sourceRange,{}),track:load(K.track,null),exportedAt:new Date().toISOString()};
+  const data={tasks:load(K.tasks,[]),stock:load(K.stock,[]),ad:load(K.ad,{detail:[]}),perf:load(K.perf,{detail:[]}),profit:load(K.profit,{detail:[]}),searchTerms:load(K.searchTerms,[]),plan:load(K.plan,[]),processedRange:load(K.processedRange,{}),sourceRange:load(K.sourceRange,{}),track:load(K.track,null),
+    decisionStatus:load(K.decisionStatus,{}),decisionLog:load(K.decisionLog,[]),
+    rules:{adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),invReorderDays:load(K.invReorderDays,null)},
+    exportedAt:new Date().toISOString()};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="amazon-ops-backup-"+todayISO()+".json";a.click();
@@ -5713,14 +5777,21 @@ function importJSON(e){
       const d=JSON.parse(rd.result);
       if(d.tasks)save(K.tasks,d.tasks);
       if(d.stock)save(K.stock,d.stock);
-      if(d.ad)save(K.ad,d.ad.detail?[d.ad]:{detail:[]});
+      if(d.ad){const ad=Array.isArray(d.ad)?d.ad[0]:d.ad;save(K.ad,ad&&Array.isArray(ad.detail)?ad:{detail:[]});}
       if(d.perf)save(K.perf,d.perf);
-      if(d.profit)save(K.profit,d.profit.detail?[d.profit]:{detail:[],nameMap:{}});
+      if(d.profit){const profit=Array.isArray(d.profit)?d.profit[0]:d.profit;save(K.profit,profit&&Array.isArray(profit.detail)?profit:{detail:[],nameMap:{}});}
       if(d.searchTerms)save(K.searchTerms,d.searchTerms);
       if(d.plan)save(K.plan,d.plan);
       if(d.track)save(K.track,d.track);
       if(d.processedRange)save(K.processedRange,d.processedRange);
       if(d.sourceRange)save(K.sourceRange,d.sourceRange);
+      if(d.decisionStatus&&typeof d.decisionStatus==='object'&&!Array.isArray(d.decisionStatus))save(K.decisionStatus,d.decisionStatus);
+      if(Array.isArray(d.decisionLog))save(K.decisionLog,d.decisionLog);
+      if(d.rules&&typeof d.rules==='object'){
+        if(d.rules.adTarget!=null)save(K.adTarget,d.rules.adTarget);
+        if(d.rules.profitMinMargin!=null)save(K.profitMinMargin,d.rules.profitMinMargin);
+        if(d.rules.invReorderDays!=null)save(K.invReorderDays,d.rules.invReorderDays);
+      }
       save(K.init,"1");
       save(K.lastSync,{at:Date.now(),source:"导入备份 JSON",main:"本地 Excel"});
       renderAll();toast("导入成功，已恢复全部数据");
@@ -5785,8 +5856,8 @@ function openModal(title,text,action){modalAction=action;document.getElementById
 function closeModal(){document.getElementById("clearMask").classList.remove("show");modalAction=null;}
 document.getElementById("clearOk").onclick=()=>{ if(modalAction)modalAction(); closeModal(); };
 function clearAll(){
-  openModal("清空全部本地数据","此操作将删除本机浏览器的全部销售、库存、利润、广告、搜索词与产品规划数据（不含你的 Excel 源文件），且无法撤销。建议先「导出」备份。",()=>{
-    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.lastSync,K.timeRange,K.processedRange,K.sourceRange].forEach(k=>localStorage.removeItem(k));
+  openModal("清空全部本地数据","此操作将删除本机浏览器的销售、库存、利润、广告、搜索词、产品规划及决策复盘记录（不含 Excel 源文件），且无法撤销。建议先「导出」备份。",()=>{
+    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.lastSync,K.timeRange,K.processedRange,K.sourceRange,K.decisionStatus,K.decisionLog].forEach(k=>localStorage.removeItem(k));
     save(K.init,"1");renderAll();toast("已清空全部本地数据");
     const badge=$("#dataBadge"); badge.classList.remove("on"); $("#dataBadgeText").textContent="数据源：本地 Excel";
   });

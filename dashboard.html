@@ -923,6 +923,7 @@
     <div class="ov-head">运营决策中心 <span class="mini" style="font-weight:400">证据 → 诊断 → 建议 → 决策 → 复盘</span></div>
     <div class="card decision-intro">以贡献利润、现金占用、可售性和账号风险为目标。建议需人工批准；数据缺失或范围不一致时明确标为待核查。</div>
     <div class="card" id="decisionCoverage"></div>
+    <div id="decisionSummary" style="margin-bottom:16px"></div>
     <div class="row-end"><button class="rowbtn" type="button" onclick="exportDecisionCards()">导出决策清单 XLSX</button></div>
     <h3>优先处理的问题</h3>
     <div id="decisionIssues" class="decision-grid"></div>
@@ -5247,10 +5248,30 @@ function renderDecision(){
   // These cards use only the product-performance source and make no profit claim.
   const perfRaw=load(K.perf,{}), perfRows=(perfRaw.detail||[])
     .filter(x=>inRange(x.date,s.range)&&isOwned(x)&&x.asin&&x.asin!=='-');
-  const perfDays=[...new Set(perfRows.map(x=>x.date))].sort();
   const verifiedPerf=perfRaw.source&&perfRaw.source.validation==='passed';
-  if(verifiedPerf&&perfDays.length){
-    const scoped=perfRows.filter(x=>x.date>=perfRaw.source.start_date&&x.date<=perfRaw.source.end_date);
+  const summaryHost=$('#decisionSummary');
+  const verifiedRows=verifiedPerf?perfRows.filter(x=>x.date>=perfRaw.source.start_date&&x.date<=perfRaw.source.end_date&&
+    Array.isArray(perfRaw.source.stores)&&perfRaw.source.stores.includes(x.store)):[];
+  const verifiedDays=[...new Set(verifiedRows.map(x=>x.date))].sort();
+  if(verifiedRows.length){
+    const totals=verifiedRows.reduce((a,x)=>{
+      ['sales','orders','units','sessions','gross','adSpend'].forEach(k=>a[k]+=Number(x[k])||0);
+      return a;
+    },{sales:0,orders:0,units:0,sessions:0,gross:0,adSpend:0});
+    const observedDays=[...new Set(verifiedRows.map(x=>x.date))].sort();
+    const productCount=new Set(verifiedRows.map(x=>(x.store||'')+'|'+x.asin)).size;
+    const visibleStores=new Set(verifiedRows.map(x=>x.store).filter(Boolean)).size;
+    const stats=[['销售额',money(totals.sales)],['订单量',fmt(totals.orders)],['销量',fmt(totals.units)],
+      ['Sessions',fmt(totals.sessions)],['订单毛利润',money(totals.gross)],['广告汇总花费',money(totals.adSpend)]];
+    summaryHost.innerHTML='<div class="card" style="padding:16px;margin-bottom:12px"><b>当前经营概况 · 已核验的单一来源</b><div class="mini">'+
+      esc(observedDays[0]+' ~ '+observedDays[observedDays.length-1]+'；'+visibleStores+'家店有 ASIN 明细，'+productCount+'个店铺×ASIN；'+(perfRaw.source.scope||'领星产品表现'))+
+      '</div><div class="mini">订单毛利润与广告花费为产品表现报表口径，仍需独立结算与广告报表交叉核对。</div></div>'+
+      '<div class="kpis">'+stats.map(x=>'<div class="kpi"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>').join('')+'</div>';
+  } else {
+    summaryHost.innerHTML='<div class="card" style="padding:16px">所选时段没有已核验的产品表现记录，暂不能汇总经营概况。</div>';
+  }
+  if(verifiedPerf&&verifiedRows.length){
+    const scoped=verifiedRows;
     const scopedDays=[...new Set(scoped.map(x=>x.date))].sort();
     const lastDays=new Set(scopedDays.slice(-7));
     const byProduct=new Map();
@@ -5277,10 +5298,10 @@ function renderDecision(){
         '核对最新库存快照、在途和到仓时间，再决定补货及广告流量安排。',
         '下一次库存快照复核可用量、在途与断货时间','inventory'));
   }
-  if(!quality.ok&&perfDays.length>=14){
-    const recent=new Set(perfDays.slice(-7)), previous=new Set(perfDays.slice(-14,-7));
+  if(!quality.ok&&verifiedDays.length>=14){
+    const recent=new Set(verifiedDays.slice(-7)), previous=new Set(verifiedDays.slice(-14,-7));
     const products=new Map();
-    perfRows.forEach(x=>{
+    verifiedRows.forEach(x=>{
       if(!recent.has(x.date)&&!previous.has(x.date))return;
       const id=(x.store||'')+'|'+x.asin;
       const row=products.get(id)||{asin:x.asin,store:x.store||'',name:x.name||x.asin,old:0,now:0,sessionsOld:0,sessionsNow:0};
@@ -5332,16 +5353,19 @@ function renderDecision(){
     (activity.length?activity.map(x=>`<div class="decision-source">${esc(x.at.slice(0,16).replace('T',' '))} · ${esc(x.title)} · ${esc(x.status)}</div>`).join(''):'<div class="mini">暂无记录</div>');
   const adRows=(load(K.ad,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
   const profitRows=(load(K.profit,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
+  const adMeta=load(K.ad,{}).source,profitMeta=load(K.profit,{}).source;
+  const adIndependent=!!(adMeta&&adMeta.validation==='passed'&&adMeta.independent===true);
+  const profitVerified=!!(profitMeta&&profitMeta.validation==='passed');
   const stockRows=load(K.stock,[]).filter(isOwned);
   const stockDated=stockRows.length&&stockRows.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.snapshotDate||'')));
   const terms=load(K.searchTerms,[]),promo=load(K.promo,{});
   const sources=[
     ['经营驾驶舱',quality.ok?'可比':'缺关键来源','净销售、贡献利润、现金和账号风险','产品表现 + 利润 + 库存'],
-    ['增长诊断',perfRows.length?'部分可用':'缺数据','店铺×ASIN×日的销售、Sessions、转化及 Buy Box','统计 → 产品表现；缺 Buy Box 时补业务报告'],
-    ['利润桥',profitRows.length?'部分可用':'缺数据','平台费、履约、仓储、广告、采购、头程及结算差异','统计 → 订单利润 / 结算利润'],
-    ['广告增量',adRows.length&&terms.length?'部分可用':adRows.length?'缺搜索词':'缺数据','活动、广告商品、搜索词与自然订单的可比范围','广告 → 搜索词 / 投放位置报表'],
+    ['增长诊断',verifiedRows.length?'部分可用':'缺已核验数据','店铺×ASIN×日的销售、Sessions、转化及 Buy Box','统计 → 产品表现；缺 Buy Box 时补业务报告'],
+    ['利润桥',profitVerified&&profitRows.length?'部分可用':'缺已对账报表','平台费、履约、仓储、广告、采购、头程及结算差异','统计 → 订单利润 / 结算利润'],
+    ['广告增量',adIndependent&&adRows.length&&terms.length?'部分可用':'缺独立广告/搜索词','活动、广告商品、搜索词与自然订单的可比范围','广告 → 搜索词 / 投放位置报表'],
     ['库存与现金',stockDated?'部分可用':'缺快照/数据','可售、在途、库龄、交期、采购成本与现金占用','统计 → 库存报表；FBA → 补货建议'],
-    ['商品健康',perfRows.some(x=>x.cols&&x.cols['评分']!=null)?'部分可用':'缺数据','Buy Box、抑制、评分、退货原因、账号绩效','Listing / 售后 / Seller Central'],
+    ['商品健康',verifiedRows.some(x=>x.cols&&x.cols['评分']!=null)?'部分可用':'缺已核验数据','Buy Box、抑制、评分、退货原因、账号绩效','Listing / 售后 / Seller Central'],
     ['市场与新品','缺数据','搜索需求、份额、竞品价格与新品测试','品牌分析 / 已授权研究工具'],
     ['执行复盘',activity.length?'有人工记录':'待建立','审批、实际动作、对照范围、结果与回滚','本页决策记录；外部执行器尚未接入']
   ];

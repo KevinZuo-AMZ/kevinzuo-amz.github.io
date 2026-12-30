@@ -78,9 +78,9 @@ def main(report, manifest, data_path):
         if not asin or asin == '-':
             ignored += 1
             continue
-        key = (day, asin.upper())
+        key = (day, store, asin.upper())
         if key not in daily:
-            daily[key] = dict(date=day, pasin=get(row, '父ASIN').upper(), asin=asin.upper(),
+            daily[key] = dict(date=day, store=store, pasin=get(row, '父ASIN').upper(), asin=asin.upper(),
                               name=get(row, '品名'), sales=0, orders=0, units=0, sessions=0,
                               naturalOrders=0, gross=0, refund=0, impr=0, clicks=0,
                               natClicks=0, adSpend=0, adSales=0, adUnits=0, adOrders=0,
@@ -94,7 +94,7 @@ def main(report, manifest, data_path):
             item[target] += number(get(row, source))
         if not item['name']:
             item['name'] = get(row, '品名')
-        ads.append(dict(date=day, name=get(row, '品名') or get(row, '父ASIN'),
+        ads.append(dict(date=day, store=store, name=get(row, '品名') or get(row, '父ASIN'),
                         pasin=get(row, '父ASIN').upper(), asin=asin.upper(),
                         spend=number(get(row, '广告花费')), sales=number(get(row, '广告销售额')),
                         orders=number(get(row, '广告订单量')), impr=number(get(row, '展示')),
@@ -115,8 +115,12 @@ def main(report, manifest, data_path):
     # Replace the exact covered period, preserving all other historical rows.
     data['perf']['detail'] = [x for x in data['perf']['detail'] if not start <= x['date'] <= end] + list(daily.values())
     data['ad']['detail'] = [x for x in data['ad']['detail'] if not start <= x['date'] <= end] + ads
-    data['perf']['detail'].sort(key=lambda x: (x['date'], x['asin']))
-    data['ad']['detail'].sort(key=lambda x: (x['date'], x['asin']))
+    data['perf']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
+    data['ad']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
+    data['perf']['source'] = {'report': spec['report'], 'stores': spec['stores'],
+                              'start_date': start, 'end_date': end,
+                              'validation': spec['validation'],
+                              'scope': spec.get('validated_scope', '')}
     data['_refreshedAt'] = dt.datetime.now(dt.timezone.utc).isoformat()
     Path(data_path).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     print(json.dumps(dict(stores=stores, date_min=min(dates), date_max=max(dates),

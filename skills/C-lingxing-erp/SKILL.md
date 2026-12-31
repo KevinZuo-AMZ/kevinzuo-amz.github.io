@@ -57,6 +57,9 @@ description: 在已授权登录的领星 ERP 和广告系统中，按亚马逊�
 
 manifest 值来自本次页面和文件。`partial` 允许交付已验证字段，但看板只显示相应单模块事实；不能补零或直接作跨模块结论。广告系统提示仅能管理部分活动时必须写入 `limitations`。
 
+
+将通过核验的每份新增报表登记到私有 `amz-data.json` 的 `sources` 中，以取数计划的报表 ID 为键。登记项至少包含 `report`、`validation: "passed"`、`stores`、`countries`、实际 `dimension`、三位币种代码 `currency`、已核验的 IANA `timezone`、期间报表的 `start_date`/`end_date`、`file` 和 SHA-256 哈希。独立广告报表另需 `independent: true`、可见的 `authorized_accounts` 与权限限制；从产品表现派生的广告字段不得标为独立来源。库存快照与补货建议需带时区的 `snapshot_at`，或 `snapshot_date` 与有效时区；快照过期应重新取数。币种、时区或权限未核实时只能标记部分覆盖。登记后重新生成取数计划；原始文件与 manifest 只保存在私有归档。
+
 ## 操作权限
 
 用户已授权读取和下载报表。修改广告投放、采购、价格、Listing 或店铺设置需另有明确授权或规则。登录失效、验证码、权限受限时走正常人工接管或反馈，不绕过访问控制。

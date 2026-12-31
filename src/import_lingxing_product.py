@@ -54,6 +54,8 @@ def main(report, manifest, data_path):
     actual_sha = hashlib.sha256(Path(report).read_bytes()).hexdigest()
     if actual_sha != spec.get('sha256'):
         raise ValueError('原始文件 SHA256 与 manifest 不符')
+    if spec.get('report') != 'product_performance':
+        raise ValueError('当前导入器仅接受产品表现报表')
     if spec.get('validation') != 'passed' or spec.get('page_total_check', {}).get('result') != 'matched':
         raise ValueError('页面合计与文件尚未完成对账')
     records = rows_from_xlsx(report)
@@ -136,16 +138,16 @@ def main(report, manifest, data_path):
     data['ad']['detail'] = [x for x in data['ad']['detail'] if keep(x)] + ads
     data['perf']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
     data['ad']['detail'].sort(key=lambda x: (x['date'], x.get('store', ''), x['asin']))
-    data['perf']['source'] = {'report': spec['report'], 'stores': spec['stores'],
-                              'start_date': start, 'end_date': end,
-                              'validation': spec['validation'],
-                              'scope': spec.get('validated_scope', '')}
-    data['ad']['source'] = {'report': spec['report'], 'stores': spec['stores'],
-                            'start_date': start, 'end_date': end,
-                            'validation': spec['validation'],
+    provenance = {'report': spec['report'], 'stores': spec['stores'],
+                  'countries': spec.get('countries', []), 'currency': spec.get('currency', ''),
+                  'timezone': spec.get('timezone', ''), 'dimension': spec.get('dimension', ''),
+                  'start_date': start, 'end_date': end,
+                  'file': Path(report).name, 'sha256': actual_sha,
+                  'validation': spec['validation'], 'scope': spec.get('validated_scope', '')}
+    data['perf']['source'] = provenance
+    data['ad']['source'] = {**provenance,
                             'derived_from': 'product_performance',
-                            'independent': False,
-                            'scope': spec.get('validated_scope', '')}
+                            'independent': False}
     data['_refreshedAt'] = dt.datetime.now(dt.timezone.utc).isoformat()
     Path(data_path).write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
     print(json.dumps(dict(stores=stores, date_min=min(dates), date_max=max(dates),

@@ -867,7 +867,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
     <div class="data-badge" id="dataBadge"><span class="dot"></span><span id="dataBadgeText">数据源：本地 Excel</span></div>
     <div class="cloud-update-module" id="cloudUpdateModule" role="status" aria-live="polite" title="正在获取云端源数据更新时间">
       <span class="cloud-update-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a5 5 0 1 1 1.7-9.7A6 6 0 0 1 20 12a3.5 3.5 0 0 1-2.5 7Z"/></svg></span>
-      <span class="cloud-update-copy"><span class="cloud-update-label" id="cloudBadgeLabel">云端源数据</span><span class="cloud-update-time" id="cloudBadgeText">等待同步</span></span>
+      <span class="cloud-update-copy"><span class="cloud-update-label" id="cloudBadgeLabel">当前数据文件</span><span class="cloud-update-time" id="cloudBadgeText">等待读取</span></span>
       <span class="cloud-update-state" aria-hidden="true"></span>
     </div>
     <div class="spacer"></div>
@@ -945,8 +945,9 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
     <h3>优先处理的问题</h3>
     <div id="decisionIssues" class="decision-grid"></div>
     <div class="card" id="decisionActivity" style="padding:16px;margin-bottom:16px"></div>
-    <h3>取数计划</h3>
+    <h3>数据覆盖与取数计划</h3>
     <div class="card" id="decisionSources"></div>
+    <div class="card" id="decisionCollectionPlan" style="padding:15px;line-height:1.6;margin-top:12px">正在读取本部署的取数计划…</div>
   </section>
 
   <!-- sales panel -->
@@ -1010,7 +1011,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
         <span class="mini">按父体目录收纳 · 点击父体展开/折叠 · 点击行展开公式明细</span>
       </div>
     </div>
-    <div class="ado-tip dismissible" data-tip-key="invModel" id="invModelTip">模型复刻你的「备货计算表」：总库存=FBA可售+在途+待调仓；周转缺口=(目标月−冗余月)×月耗×安全系数；冗余≥目标月→提升动销。新增亚马逊周转视角：<b>年周转=365÷总可售天数</b>（&lt;4 慢 / 4-8 健康 / &gt;8 快），<b>9-12月库龄临期</b>（FBA 满 271 天起收长期仓储费附加费）。工厂在产/促销/发货记录/在途批次源表未含，当前按 0 计，可在你本地 004 表维护后扩展。<span class="dismiss-x" onclick="dismissTip(this,'invModel');return false;" title="关闭提示">×</span></div>
+    <div class="ado-tip dismissible" data-tip-key="invModel" id="invModelTip">模型复刻你的「备货计算表」：总库存=FBA可售+在途+待调仓；周转缺口=(目标月−冗余月)×月耗×安全系数；冗余≥目标月→提升动销。周转参考值为 <b>年周转=365÷总可售天数</b>；图表分档仅用于观察分布，不能代替本店阈值。9-12 月和 12 月以上库龄需核对当前亚马逊官方仓储费用规则、站点及商品尺寸后再估算费用。工厂在产/促销/发货记录/在途批次源表未含，当前按 0 计，可在你本地 004 表维护后扩展。<span class="dismiss-x" onclick="dismissTip(this,'invModel');return false;" title="关闭提示">×</span></div>
     <div class="card inv-card">
       <h3><span>库存周转与补货建议</span><span class="mini">点击父体目录展开/折叠 · 点击行展开公式明细</span></h3>
       <div class="tbl-scroll"><div id="invTable" class="inv-groups"></div></div>
@@ -1303,7 +1304,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
   <section class="panel" id="panel-track">
     <div class="card">
       <h3><span>运营日追踪 · 控制塔</span><span class="right"><span class="badge-src" style="font-size:12px;color:var(--muted)">001-运营数据追踪</span></span></h3>
-      <div id="trackEmpty" class="empty" style="padding:20px 6px;display:none">尚未注入「001-运营数据追踪」数据。每天 15:05 由「每日看板同步」自动化从云端网址自动拉取；如长时间未更新，请检查自动化日志。</div>
+      <div id="trackEmpty" class="empty" style="padding:20px 6px;display:none">尚未注入「001-运营数据追踪」数据。若已另行配置数据同步，请核对源文件和更新时间；本交付包不含定时下载任务。</div>
       <div id="trackContent">
         <div class="kpis" id="trackKpis"></div>
         <div class="inv-charts">
@@ -1373,7 +1374,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
         <fieldset class="lx-choices">
           <legend class="lx-choice-title">同步数据集</legend>
           <div class="lx-choice-row">
-            <label class="lx-check"><input id="lxDatasetPerformance" type="checkbox" value="performance" checked>产品表现、广告与利润</label>
+            <label class="lx-check"><input id="lxDatasetPerformance" type="checkbox" value="performance" checked>产品表现（含同源广告汇总与预测毛利）</label>
             <label class="lx-check"><input id="lxDatasetStock" type="checkbox" value="stock" checked>库存与补货</label>
           </div>
         </fieldset>
@@ -1390,26 +1391,22 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
       </div>
       <div class="lx-result" id="lxApiStatus" role="status" aria-live="polite">
         <strong id="lxApiStatusTitle">等待本机连接</strong>
-        <span id="lxApiStatusMeta">启动连接器后输入本次配对码。</span>
+        <span id="lxApiStatusMeta">当前交付包未包含本机连接器；仅已另行安装的环境可在此配对。</span>
       </div>
       <details class="lx-setup">
-        <summary>本机连接器设置</summary>
+        <summary>旧本机连接器兼容说明</summary>
         <div class="lx-setup-body">
-          首次使用需按 <code>LINGXING_API.md</code> 配置虚拟环境与项目根目录 <code>.env</code>，之后在项目根目录运行：
-          <div class="lx-code-row">
-            <code id="lxBridgeCommand">.venv/bin/python src/lingxing_bridge.py</code>
-            <button class="lx-icon-btn" id="lxCopyCommand" type="button" title="复制启动命令" aria-label="复制启动命令"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
-          </div>
+          本交付包不含 <code>lingxing_bridge.py</code>、<code>lingxing_api.py</code> 或 API 凭据。若你已有独立运行的旧连接器，可在上方输入其本机地址与配对码并测试；此面板不能控制已登录的 Chrome 标签，也不能代替领星网页导出。
         </div>
       </details>
     </div>
     <div class="card">
       <h3><span>数据同步</span></h3>
-      <div id="syncStatus" class="empty" style="margin-top:14px">本看板已开启自动云端同步：每天 15:05 由「每日看板同步」自动化下载报表 → 刷新数据 → 推送到下方的远程网址，看板打开即最新，无需任何手动操作。</div>
+      <div id="syncStatus" class="empty" style="margin-top:14px">打开看板时会读取当前配置的 <code>amz-data.json</code>。只有外部程序或已核验报表更新此文件后，数据才会变化；本交付包未配置定时导出或自动发布任务。</div>
       <details class="fold-tip dismissible" data-tip-key="sync-remote-url" style="margin-top:10px">
         <summary>🌐 远程数据网址（免重新发布·自动更新）</summary>
         <div class="hint" style="display:block;margin-top:6px">
-          <p>把下面设为存放 <b>amz-data.json</b> 的固定网址（如 GitHub 私有仓库的 raw 目录）。设置后看板每次打开自动从该网址拉最新数据，<b>无需再点「重新发布」</b>。留空则仍用部署包内文件。</p>
+          <p>把下面设为存放 <b>amz-data.json</b> 的固定网址。看板每次打开会读取该地址的现有文件；报表下载、校验和文件更新仍需由独立取数流程完成。留空则读取部署包内文件。公开网址可能暴露业务数据，请使用已授权的数据源。</p>
           <input id="dataBaseUrlInput" type="text" placeholder="https://raw.githubusercontent.com/用户名/仓库名/分支" style="width:100%;padding:8px;margin-top:6px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--bg2);color:var(--fg)"/>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
             <button class="imp-btn" onclick="saveDataBaseUrl()">💾 保存网址</button>
@@ -1421,7 +1418,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#e8edf5;font-family:syst
       <div id="importPreview" class="hidden"></div>
       <div class="backup-tip dismissible" data-tip-key="sync-cloud-tip" style="margin-top:10px">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span>本看板每次打开自动从云端同步最新数据；Excel 更新后对我说「<b>发布到云端</b>」即可生效。白名单、规划、目标值等本地设置不会被覆盖。</span>
+        <span>看板打开时读取配置的数据文件；这不会自动导出领星报表。新报表经筛选与文件核验后才能导入，并由实际发布流程更新远程文件。白名单、规划、目标值等本地设置不会被覆盖。</span>
         <button class="dismiss-x" onclick="dismissTip(this,'sync-cloud-tip');return false;" title="关闭提示">×</button>
       </div>
       <details class="fold-tip dismissible" data-tip-key="sync-mapping-tip" style="margin-top:10px">
@@ -1542,12 +1539,12 @@ function dismissible(cls,html,k,style){if(isDismissed(k))return'';return'<div cl
 function dismissibleTip(html,k){return dismissible('ado-tip',html,k);}
 function dismissibleBackupTip(html,k,style){return dismissible('backup-tip',html,k,style||'display:flex');}
 function dismissibleBanner(html,k){return isDismissed(k)?'':'<div class="eng-banner dismissible">'+html+'<button class="dismiss-x" onclick="dismissTip(this,\''+esc(k)+'\');return false;" title="关闭提示">×</button></div>';}
-function saveAdTarget(v){const n=Number(v);save(K.adTarget,isNaN(n)?25:n);renderAll();}
+function saveAdTarget(v){const n=Number(v);if(!Number.isFinite(n)||n<=0||n>100){toast('请设置 0–100% 之间的目标 ACOS');return;}save(K.adTarget,n);renderAll();}
 function initDismissibles(){try{$$('[data-tip-key]').forEach(el=>{const k=el.dataset.tipKey;if(k&&isDismissed(k))el.style.display='none';});}catch(e){}}
 
 /* ===================== 存储 ===================== */
 const PREFIX="wb_amz_zk_";
-const K={tasks:PREFIX+"tasks",stock:PREFIX+"stock",ad:PREFIX+"ad",perf:PREFIX+"perf",profit:PREFIX+"profit",
+const K={tasks:PREFIX+"tasks",stock:PREFIX+"stock",ad:PREFIX+"ad",perf:PREFIX+"perf",profit:PREFIX+"profit",reportSources:PREFIX+"reportSources",
   searchTerms:PREFIX+"searchTerms",plan:PREFIX+"plan",asinCampaigns:PREFIX+"asinCampaigns",
   adTarget:PREFIX+"adTarget",ack:PREFIX+"ack",init:PREFIX+"init",lastSync:PREFIX+"lastSync",
   timeRange:PREFIX+"timeRange",salesTargetDaily:PREFIX+"salesTargetDaily",salesTargetCvr:PREFIX+"salesTargetCvr",
@@ -2502,11 +2499,19 @@ function parseTrack(wb){
 function mergePartial(d){
   const raw=load(K.perf,{detail:[]});
   const p={detail:normDetail(raw)};
+  const coveredBySource=(row,source)=>source&&source.validation==='passed'&&
+    Array.isArray(source.stores)&&source.stores.includes(row.store)&&
+    row.date>=source.start_date&&row.date<=source.end_date;
+  if(raw.source)p.source=raw.source;
   if(d.perf&&d.perf.target)p.target=d.perf.target;
+  if(normDetail(d.perf).length){
+    if(d.perf.source)p.source=d.perf.source;else delete p.source;
+    if(d.perf.source)p.detail=p.detail.filter(row=>!coveredBySource(row,d.perf.source));
+  }
   const seen=new Set();
-  p.detail=p.detail.filter(r=>r&&!seen.has((r.date||"")+"|"+(r.asin||""))&&seen.add((r.date||"")+"|"+(r.asin||"")));
+  p.detail=p.detail.filter(r=>r&&!seen.has((r.date||"")+"|"+(r.store||"")+"|"+(r.asin||""))&&seen.add((r.date||"")+"|"+(r.store||"")+"|"+(r.asin||"")));
   normDetail(d.perf).forEach(r=>{
-    const ex=p.detail.find(x=>x.date===r.date&&x.asin===r.asin);
+    const ex=p.detail.find(x=>x.date===r.date&&x.store===r.store&&x.asin===r.asin);
     if(ex){ Object.keys(r).forEach(k=>{ if(k!=='date'&&k!=='asin') ex[k]=r[k]; }); }
     else p.detail.push(Object.assign({}, r, {units:r.units||0,sessions:r.sessions||0,naturalOrders:r.naturalOrders||0}));
   });
@@ -2517,19 +2522,47 @@ function mergePartial(d){
   save(K.stock,s);
   // 广告与利润也改为增量合并，确保历史时间范围不因源表更新而丢失
   const curAd=load(K.ad,{detail:[]}); const adDetail=normDetail(curAd);
-  const adSeen=new Set(); adDetail.forEach(r=>adSeen.add((r.date||'')+'|'+(r.name||'')+'|'+(r.asin||'')));
-  normDetail(d.ad).forEach(r=>{ const key=(r.date||'')+'|'+(r.name||'')+'|'+(r.asin||''); if(!adSeen.has(key)){ adDetail.push(r); adSeen.add(key); } });
-  adDetail.sort((a,b)=>a.date<b.date?-1:1); if(adDetail.length) save(K.ad,{detail:adDetail});
+  if(d.ad&&d.ad.source&&normDetail(d.ad).length){
+    for(let i=adDetail.length-1;i>=0;i--)if(coveredBySource(adDetail[i],d.ad.source))adDetail.splice(i,1);
+  }
+  const adSeen=new Set(); adDetail.forEach(r=>adSeen.add((r.date||'')+'|'+(r.store||'')+'|'+(r.name||'')+'|'+(r.asin||'')));
+  normDetail(d.ad).forEach(r=>{ const key=(r.date||'')+'|'+(r.store||'')+'|'+(r.name||'')+'|'+(r.asin||''); if(!adSeen.has(key)){ adDetail.push(r); adSeen.add(key); } });
+  adDetail.sort((a,b)=>a.date<b.date?-1:1);
+  const adMerged={detail:adDetail};
+  if(curAd.source)adMerged.source=curAd.source;
+  if(normDetail(d.ad).length){if(d.ad.source)adMerged.source=d.ad.source;else delete adMerged.source;}
+  if(adDetail.length) save(K.ad,adMerged);
   const curProfit=load(K.profit,{detail:[],nameMap:{}});
   const profitDetail=normDetail(curProfit);
+  if(d.profit&&d.profit.source&&normDetail(d.profit).length){
+    for(let i=profitDetail.length-1;i>=0;i--)if(coveredBySource(profitDetail[i],d.profit.source))profitDetail.splice(i,1);
+  }
   const profitMap={...(curProfit.nameMap||{}),...(d.profit&&d.profit.nameMap?d.profit.nameMap:{})};
   profitDetail.forEach(r=>{ if(r.sku&&profitMap[r.sku] && !r.name) r.name=profitMap[r.sku]; });
   (d.profit&&(d.profit.detail||d.profit.records)||[]).forEach(r=>{
-    const ex=profitDetail.find(x=>x.date===r.date&&x.sku===r.sku);
+    const ex=profitDetail.find(x=>x.date===r.date&&x.store===r.store&&x.sku===r.sku);
     if(ex){ ex.pasin=r.pasin||ex.pasin; ex.sales=r.sales!=null?r.sales:ex.sales; ex.units=r.units!=null?r.units:ex.units; ex.gross=r.gross!=null?r.gross:ex.gross; if(r.name) ex.name=r.name; }
-    else profitDetail.push({date:r.date,sku:r.sku||'',pasin:r.pasin||'',name:r.name||'',sales:r.sales||0,units:r.units||0,gross:r.gross||0});
+    else profitDetail.push({date:r.date,store:r.store||'',sku:r.sku||'',pasin:r.pasin||'',name:r.name||'',sales:r.sales||0,units:r.units||0,gross:r.gross||0});
   });
-  profitDetail.sort((a,b)=>a.date<b.date?-1:1); if(profitDetail.length) save(K.profit,{detail:profitDetail,nameMap:profitMap});
+  profitDetail.sort((a,b)=>a.date<b.date?-1:1);
+  const profitMerged={detail:profitDetail,nameMap:profitMap};
+  if(curProfit.source)profitMerged.source=curProfit.source;
+  if(normDetail(d.profit).length){if(d.profit.source)profitMerged.source=d.profit.source;else delete profitMerged.source;}
+  if(profitDetail.length) save(K.profit,profitMerged);
+  const incomingSources=d.sources||d.report_sources||d.reportSources||d.reports;
+  if(incomingSources&&typeof incomingSources==='object'&&!Array.isArray(incomingSources)){
+    save(K.reportSources,incomingSources);
+  }else{
+    const sources={...load(K.reportSources,{})};
+    const changed=[];
+    if(normDetail(d.perf).length)changed.push('product_performance');
+    if(normDetail(d.ad).length)changed.push('ad_campaign');
+    if(normDetail(d.profit).length)changed.push('order_profit','settlement_profit');
+    if(Array.isArray(d.stock)&&d.stock.length)changed.push('inventory_snapshot','replenishment');
+    if(Array.isArray(d.searchTerms))changed.push('ad_search_terms','ad_placement');
+    if(d.promo)changed.push('price_promo');
+    if(changed.length){changed.forEach(id=>delete sources[id]);save(K.reportSources,sources);}
+  }
   if(d.searchTerms) save(K.searchTerms,d.searchTerms);
   if(d.asinCampaigns && d.asinCampaigns.length) save(K.asinCampaigns,d.asinCampaigns);
   // 我的产品（白名单）：云端/Excel 增量合并（按 id 并集去重，名称以云端为准；保留本地 parentName 若云端缺失）
@@ -2601,7 +2634,7 @@ function cur(){
     const daily=it.daily||{d3:0,d7:0,d14:0,d30:0,d60:0,d90:0};
     const e=daily[invOpts.window]||daily.d30||0;
     const aging=it.aging||{a03:0,a36:0,a69:0,a912:0,a12p:0};
-    const base={ sku:it.sku, asin:it.asin||'', pasin:it.pasin||'', name:it.name||it.sku,
+    const base={ sku:it.sku, store:it.store||'', asin:it.asin||'', pasin:it.pasin||'', name:it.name||it.sku,
       avail:it.avail||0, fbaInTransit:it.fbaInTransit||0, pendingTransfer:it.pendingTransfer||0, inStorage:it.inStorage||0,
       daily, aging, dailySales:e, inbound:it.fbaInTransit||0 };
     base.model=invModel(base,invOpts);
@@ -2699,12 +2732,19 @@ function hbarCfg(labels,data,colors){
 /* ===================== 渲染：今天要处理（紧凑） ===================== */
 function renderToday(){
   const s=cur(); const grid=$("#alertGrid");
-  const target=loadNum(K.adTarget,25)/100;
+  const quality=overviewDataQuality(s);
+  const stockVerified=!!decisionSnapshotSource(load(K.stock,[]).filter(isOwned),quality.sources.perf);
+  if(!quality.ok||!stockVerified){
+    $("#todayCount").textContent='0';
+    $("#todaySummary").textContent='来源待核查';
+    grid.innerHTML='<div class="empty" style="padding:16px 6px">产品表现、独立广告、利润与当前库存快照尚未全部通过来源核验；当前只安排取数与口径核查，不估算断货日损或建议调整广告。</div>';
+    return;
+  }
+  const targetValue=load(K.adTarget,null);
+  const target=targetValue==null?null:Number(targetValue)/100;
   const minMargin=loadNum(K.profitMinMargin,0)/100;
-  const o=invOptsNow(); const staleDays=o.staleDays;
+  const o=invOptsNow();
   const {asinName:mineAsinName}=getNameMaps();
-  const prodBySku={}; s.products.forEach(p=>{ prodBySku[p.sku]=p; prodBySku[p.asin]=p; });
-  const invBySku={}; s.inventory.forEach(it=>{ invBySku[it.sku]=it; });
   const ack=s.ack||{};
   const planMap=buildPlanMap();
   const roleFor=(keys)=>{
@@ -2720,21 +2760,19 @@ function renderToday(){
   s.inventory.forEach(it=>{
     const name=it.name || mineAsinName[it.asin] || it.sku;
     const m=it.model; const st=invStatus(it);
-    const unitPrice=(prodBySku[it.sku]||{}).sales>0?(prodBySku[it.sku].sales/(prodBySku[it.sku].units||1)):0;
-    const dailyLoss=m.E*unitPrice;
     if(st==='out'){
       push('库存告急','over','inv_'+it.sku,name,
-        [`FBA可售 0`,`30天日均 ${m.E.toFixed(1)}`,`在途 ${fmt(m.G)} · 待调仓 ${fmt(m.H)}`,`预估日损 $${dailyLoss.toFixed(0)}`],
-        `已断货（FBA可售=0）。按 ${o.targetMonths}月覆盖模型，在途 ${fmt(m.G)} 件 + 待调仓 ${fmt(m.H)} 件合计 ${fmt(m.I)} 件仍需到仓；断货直接拉低自然排名与广告权重。`,
-        `立即补货并在到仓前暂停该 SKU 广告，避免断货期广告空耗；到仓后总库存可售约 ${m.N>900?'∞':m.N.toFixed(0)+'天'}。`,
-        `每断货1天损失约 $${dailyLoss.toFixed(0)} 销售额，并可能跌出搜索排名。`,
+        [`FBA可售 0`,`模型日均 ${m.E.toFixed(1)}`,`在途 ${fmt(m.G)} · 待调仓 ${fmt(m.H)}`],
+        `当前已核验快照显示 FBA 可售为 0；仍需核对其他仓库、在途到仓日和实际可购买状态。`,
+        `先核对库存与广告活动的同店同商品范围，再由你决定补货顺序和广告预算。`,
+        `待核查真实断货窗口、在途及可比销售后再估算影响。`,
         'inventory',roleFor([it.asin,name,it.sku]));
     } else if(st==='stale'){
       push('滞销风险','over','inv_stale_'+it.sku,name,
         [`12月+库龄 ${fmt(it.aging.a12p)}`,`总库存可售 ${m.N>900?'∞':m.N.toFixed(0)+'天'}`,`冗余 ${m.Q.toFixed(1)}月`],
-        `存在 12个月以上库龄 ${fmt(it.aging.a12p)} 件，已属长期滞销；长期仓储费(FBA LTSF)按月累加，资金被深度占用。`,
-        `立即启动清货（Outlet / 站外折扣 / 批量清仓），停止该 SKU 补货与广告投放；优先回笼资金。`,
-        `降低 LTSF 与资金占用，把预算转投周转更快的款。`,
+        `快照显示 12 个月以上库龄 ${fmt(it.aging.a12p)} 件；须核对当前官方费用规则与实际可售状态。`,
+        `核对商品利润、仓储费用和清货成本后，再决定是否开展 Outlet、折扣或暂停补货。`,
+        `待核查净回款与资金占用。`,
         'inventory',roleFor([it.asin,name,it.sku]));
     } else if(st==='overstock'){
       push('超储预警','info','inv_over_'+it.sku,name,
@@ -2746,9 +2784,9 @@ function renderToday(){
     } else if(st==='near'){
       push('临期预警','warn','inv_near_'+it.sku,name,
         [`9-12月库龄 ${fmt(it.aging.a912)}`,`总库存可售 ${m.N>900?'∞':m.N.toFixed(0)+'天'}`,`冗余 ${m.Q.toFixed(1)}月`],
-        `存在 9-12个月库龄 ${fmt(it.aging.a912)} 件。亚马逊 FBA 自库存满 271 天起收取长期仓储费附加费(LTSF surcharge)，与月度仓储费叠加，临期库存会快速吞噬利润。`,
+        `存在 9-12个月库龄 ${fmt(it.aging.a912)} 件。需核对当前站点、商品尺寸与亚马逊官方仓储费用规则，再估算附加费和资金占用。`,
         `优先用 Coupon / Outlet / 站外折扣把这批临期库存动销掉；暂缓该 SKU 新补货，避免库龄继续累积。`,
-        `规避 271天 LTSF 附加费与月度仓储费，回笼被占资金。`,
+        `核对费用后评估清货与资金回笼效果。`,
         'inventory',roleFor([it.asin,name,it.sku]));
     } else if(st==='replenish'){
       const rNum=(typeof m.R==='number')?Math.round(m.R):0;
@@ -2767,9 +2805,9 @@ function renderToday(){
       const loss=p.gross<0?`当前毛利为负 $${Math.abs(p.gross).toFixed(0)}`:`毛利率仅 ${pct(p.margin)}，低于目标 ${loadNum(K.profitMinMargin,0)}%`;
       push('利润异常','over','np_'+p.sku,name,
         [`销售额 $${(p.sales||0).toFixed(0)}`,`毛利率 ${pct(p.margin)}`,`毛利 $${(p.gross||0).toFixed(0)}`],
-        `${loss}。若继续按当前价格与成本销售，卖得越多亏得越多；需立刻排查成本上涨、退货率、促销折扣或定价过低。`,
-        `① 核算最新到岸成本与退货率；② 评估提价空间；③ 若成本不可逆，考虑清仓止损并减少广告投入。`,
-        `止住亏损，避免广告放量进一步扩大亏损。`,
+        `${loss}。这是已核验利润报表的当前口径；仍需核对采购、履约、广告、促销和结算调整，不能据此直接判定最终贡献利润。`,
+        `核对 SKU 级费用桥和价格历史，再由你决定提价、控费或清货。`,
+        `按相同口径复核净利润与现金影响。`,
         'profit',roleFor([p.asin,p.sku,name]));
     }
   });
@@ -2777,40 +2815,36 @@ function renderToday(){
   s.ads.forEach(a=>{
     const name=a.name;
     const ac=a.sales?a.spend/a.sales:0;
-    if(ac>target){
+    if(target!=null&&Number.isFinite(target)&&a.sales>0&&ac>target){
       push('广告异常','warn','ad_'+name,name,
-        [`ACOS ${pct(ac)}`,`目标 ${loadNum(K.adTarget,25)}%`,`花费 $${(a.spend||0).toFixed(0)} / 销售 $${(a.sales||0).toFixed(0)}`],
-        `ACOS ${pct(ac)} 高于目标 ${loadNum(K.adTarget,25)}%，区间广告花费 $${(a.spend||0).toFixed(0)} 仅带来 $${(a.sales||0).toFixed(0)} 销售；说明当前竞价、匹配方式或关键词相关性存在问题。`,
-        `进入广告优化面板：① 否定高花费无单/低相关词；② 对高 ACOS 关键词降竞价 10~20%；③ 把预算从低效活动转移到高效活动。`,
-        `预计可降低无效花费 $${Math.max(0,(a.spend||0)-(a.sales||0)*target).toFixed(0)}，使该活动回到目标 ACOS。`,
+        [`ACOS ${pct(ac)}`,`规则 ${Number(targetValue)}%`,`花费 $${(a.spend||0).toFixed(0)} / 销售 $${(a.sales||0).toFixed(0)}`],
+        `ACOS ${pct(ac)} 高于规则 ${Number(targetValue)}%；需核对搜索词、广告位、归因窗口和商品利润，暂不能确定原因。`,
+        `先复查可比报告和搜索词；在用户规则内评估否词、出价或预算调整。`,
+        `待核查调整后的贡献利润与自然订单变化。`,
         'adopt',roleFor([name]));
     }
   });
-  // 促销类（贴合 002 价格与促销：折后价优先级 + 近12天滚动利润口径）
+  // 促销需按同店同商品、实际生效时段与利润口径对账。
   const promo=load(K.promo,null);
-  const pwin=loadNum(K.promoWindow,12);
-  const profitRaw2=load(K.profit,{});
   const promoItems=((promo&&promo.items)||[]).filter(it=>it.promoType&&it.promoType!=="无"&&isOwned({pasin:it.pasin,asin:it.asin,sku:it.sku}));
-  promoItems.forEach(it=>{
-    const name=it.sku||it.asin||"未命名";
-    const r=promoRoll(profitRaw2.detail||[],it.asin,pwin);
-    if(!r) return;
-    if(r.margin<0){
-      push('促销预警','over','promo_neg_'+it.asin,name,
-        [`折后价 $${(it.discountedPrice||0).toFixed(2)}`,`降幅 ${pct(it.discountedInc)}`,`近${pwin}天毛利率 ${pct(r.margin)}`,`近${pwin}天毛利 $${r.gross.toFixed(0)}`],
-        `「${it.promoType}」促销但近 ${pwin} 天毛利率为负（${pct(r.margin)}，毛利 $${r.gross.toFixed(0)}），折后价已击穿成本线，越卖越亏。需立刻重新核算折扣幅度或提价。`,
-        `① 提高折后价至毛利率 ≥ 0；② 若成本不可逆，缩短/暂停该促销并减少对应广告；③ 若属清仓战略性亏损，请在产品规划备注标注目标。`,
-        `每卖 1 件亏约 $${(-r.gross/Math.max(1,r.units)).toFixed(2)}，销量越大亏损越大。`,
-        'promo',roleFor([it.asin,it.sku,name]));
-    } else if(it.discountedInc<=-0.25 && r.margin<0.10){
-      push('促销预警','warn','promo_thin_'+it.asin,name,
-        [`降幅 ${pct(it.discountedInc)}`,`近${pwin}天毛利率 ${pct(r.margin)}`],
-        `深折扣（降幅 ≥ 25%）但近 ${pwin} 天毛利率仅 ${pct(r.margin)}，毛利已被大幅侵蚀；若非清货/冲量目标，等于持续放血。`,
-        `确认是否达清货/冲排名目标；若非清仓，适当收回折扣或改用 Coupon 控量，避免长期侵蚀利润。`,
-        `薄利促销需以销量为前提，关注库存周转与回款。`,
-        'promo',roleFor([it.asin,it.sku,name]));
-    }
-  });
+  const promoSource=decisionSourceCandidates('price_promo',promo).find(meta=>
+    decisionSourceBase(meta,'price_promo',false)&&decisionValidDate(meta.start_date)&&decisionValidDate(meta.end_date)&&
+    meta.start_date<=dateKey(s.range.start)&&meta.end_date>=dateKey(s.range.end)&&
+    meta.currency===quality.sources.perf.currency&&meta.timezone===quality.sources.perf.timezone&&
+    [...meta.stores].sort().join('|')===[...quality.sources.perf.stores].sort().join('|'));
+  if(promoItems.length&&!promoSource){
+    push('促销预警','warn','promo_source_pending','促销来源待核查',[],
+      '当前促销记录缺少与利润、店铺和日期对齐的已核验来源，不能推断折后价已经击穿成本。',
+      '核对促销实际生效时间、售价、费用与独立利润报表后再制定调整方案。',
+      '待核查促销净利润与订单变化。','promo',null);
+  }
+  if(promoSource&&promoItems.length){
+    push('促销预警','warn','promo_scope_review','促销与利润待逐项对账',
+      [`已登记促销 ${promoItems.length} 项`],
+      '促销来源已核验，但当前工作台缺同店同 ASIN 的生效时段与订单费用逐项连接，不能将负毛利直接归因为某项折扣。',
+      '按实际生效时段关联订单利润、促销费用和价格历史，再提出调价或停促方案。',
+      '待核查促销净利润、销量和现金回收。','promo',null);
+  }
   // 顶部数量
   $("#todayCount").textContent=items.length;
   const cats={};
@@ -2929,7 +2963,7 @@ function invStatus(it){
   const m=it.model;
   if(it.avail<=0) return 'out';                 // 断货（有货率受损，IPI 最大扣分项）
   if(m.staleByAge) return 'stale';              // 滞销：12月+库龄，长期仓储费 + 资金深占
-  if(it.aging.a912>0) return 'near';            // 临期：9-12月库龄，FBA 271天起收长期仓储费附加费
+  if(it.aging.a912>0) return 'near';            // 9-12 月库龄观察档，费用以当前官方规则为准
   if(m.isOverstock) return 'overstock';         // 超储：冗余≥目标月，冗余库存（IPI 第二大扣分项）
   if(typeof m.R==='number' && m.R>=m.O*0.3) return 'replenish'; // 需补货：周转缺口≥约10天覆盖
   return 'healthy';                             // 健康：覆盖充足且未超储
@@ -3092,11 +3126,11 @@ function renderInventory(){
   const ageBuckets=[['0-3月',s.inventory.reduce((a,it)=>a+it.aging.a03,0),'#1f9d6b'],
     ['3-6月',s.inventory.reduce((a,it)=>a+it.aging.a36,0),'#67c23a'],
     ['6-9月',s.inventory.reduce((a,it)=>a+it.aging.a69,0),'#e6a23c'],
-    ['9-12月(临期)',s.inventory.reduce((a,it)=>a+it.aging.a912,0),'#e0922a'],
-    ['12月+(滞销)',s.inventory.reduce((a,it)=>a+it.aging.a12p,0),'#e34d59']];
+    ['9-12月',s.inventory.reduce((a,it)=>a+it.aging.a912,0),'#e0922a'],
+    ['12月以上',s.inventory.reduce((a,it)=>a+it.aging.a12p,0),'#e34d59']];
   renderChart("invAge",hbarCfg(ageBuckets.map(b=>b[0]),ageBuckets.map(b=>b[1]),ageBuckets.map(b=>b[2])));
-  // 年周转分布：亚马逊周转效率结论（<4 慢 / 4-8 健康 / >8 快）
-  const tk=[{l:'<4x 慢',c:'#e34d59'},{l:'4-8x 健康',c:'#1f9d6b'},{l:'>8x 快',c:'#3a5bef'}];
+  // 年周转分布为观察分档；健康阈值须由用户按品类与现金周期制定。
+  const tk=[{l:'<4x',c:'#e34d59'},{l:'4-8x',c:'#1f9d6b'},{l:'>8x',c:'#3a5bef'}];
   const tc=[0,0,0];
   s.inventory.forEach(it=>{ const t=it.model.annualTurn; if(!t)return; if(t<4)tc[0]++; else if(t<=8)tc[1]++; else tc[2]++; });
   renderChart("invTop",hbarCfg(tk.map(b=>b.l),tc,tk.map(b=>b.c)));
@@ -3582,19 +3616,109 @@ function buildOvConclusions(s){
 }
 
 /* ===================== 运营结论的数据覆盖门禁 ===================== */
+function decisionSourceCandidates(reportIds,raw){
+  const ids=Array.isArray(reportIds)?reportIds:[reportIds];
+  const found=[];
+  // A dataset's own provenance is authoritative; a registry entry must not
+  // certify different rows when the embedded source has become invalid.
+  if(raw&&raw.source&&typeof raw.source==='object')return [raw.source];
+  const registry=load(K.reportSources,{});
+  ids.forEach(id=>{
+    const entry=registry&&registry[id];
+    if(!entry||typeof entry!=='object')return;
+    const item=entry.source&&typeof entry.source==='object'?{...entry,...entry.source}:entry;
+    found.push(item.report?item:{...item,report:id});
+  });
+  return found;
+}
+function decisionValidDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return false;
+  const time=Date.parse(value+'T00:00:00Z');
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value;
+}
+function decisionKnownTimezone(value){
+  if(!value||/未|未知|unknown/i.test(String(value)))return false;
+  try{new Intl.DateTimeFormat('en-US',{timeZone:value});return true;}catch(e){return false;}
+}
+function decisionSourceBase(meta,reportIds,independent){
+  const ids=Array.isArray(reportIds)?reportIds:[reportIds];
+  if(!meta||!ids.includes(meta.report)||meta.validation!=='passed')return false;
+  if(typeof meta.file!=='string'||!meta.file.trim()||!/^([a-f0-9]{64})$/i.test(String(meta.sha256||'')))return false;
+  if(!Array.isArray(meta.stores)||!meta.stores.length||meta.stores.some(x=>typeof x!=='string'||!x.trim()))return false;
+  if(!Array.isArray(meta.countries)||!meta.countries.length||meta.countries.some(x=>typeof x!=='string'||!x.trim()))return false;
+  if(typeof meta.dimension!=='string'||!meta.dimension.trim())return false;
+  if(!String(meta.currency||'').trim()||!String(meta.timezone||'').trim())return false;
+  const limits=Array.isArray(meta.limitations)?meta.limitations.join(' '):String(meta.limitations||'');
+  if(independent&&(meta.independent!==true||meta.derived_from||meta.partial_permissions===true||
+     /部分活动|partial (campaign|activity)|limited (campaign|activity)/i.test(limits)||
+     !Array.isArray(meta.authorized_accounts)||!meta.authorized_accounts.length))return false;
+  return true;
+}
+function decisionSamePeriodScope(a,b,adAccounts){
+  if(!a||!b)return false;
+  const sorted=values=>[...values].sort().join('|');
+  return sorted(a.stores)===sorted(b.stores)&&sorted(a.countries)===sorted(b.countries)&&
+    a.currency===b.currency&&a.timezone===b.timezone&&
+    a.start_date===b.start_date&&a.end_date===b.end_date&&
+    (!adAccounts||sorted(a.authorized_accounts||[])===sorted(b.authorized_accounts||[]));
+}
+function decisionReportSource(reportIds,raw,rows,independent,comparable){
+  const scoped=rows.filter(x=>decisionValidDate(x.date)&&x.store);
+  if(!scoped.length||scoped.length!==rows.length)return null;
+  const dates=scoped.map(x=>x.date).sort(),observedStores=[...new Set(scoped.map(x=>x.store))];
+  return decisionSourceCandidates(reportIds,raw).find(meta=>{
+    if(!decisionSourceBase(meta,reportIds,independent))return false;
+    if(!decisionValidDate(meta.start_date)||!decisionValidDate(meta.end_date)||
+       meta.start_date>dates[0]||meta.end_date<dates[dates.length-1])return false;
+    if(!observedStores.every(store=>meta.stores.includes(store)))return false;
+    if(comparable&&(!/^[A-Z]{3}$/.test(String(meta.currency||''))||!decisionKnownTimezone(meta.timezone)))return false;
+    return true;
+  })||null;
+}
+function decisionSnapshotSource(rows,reference){
+  if(!rows.length||!reference)return null;
+  return decisionSourceCandidates('inventory_snapshot',null).find(meta=>{
+    if(!decisionSourceBase(meta,'inventory_snapshot',false)||!decisionKnownTimezone(meta.timezone))return false;
+    if([...meta.stores].sort().join('|')!==[...reference.stores].sort().join('|')||
+       [...meta.countries].sort().join('|')!==[...reference.countries].sort().join('|'))return false;
+    const value=meta.snapshot_at||meta.snapshot_date||meta.as_of;
+    let snapshotDate='';
+    if(decisionValidDate(value)){
+      const parts=new Intl.DateTimeFormat('en-US',{timeZone:meta.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const part=type=>parts.find(x=>x.type===type).value;
+      const today=part('year')+'-'+part('month')+'-'+part('day');
+      const age=(Date.parse(today+'T00:00:00Z')-Date.parse(value+'T00:00:00Z'))/DAY;
+      if(age<0||age>1)return false;
+      snapshotDate=value;
+    }else{
+      if(typeof value!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(value))return false;
+      const time=Date.parse(value),age=Date.now()-time;
+      if(!Number.isFinite(time)||age<0||age>48*60*60*1000)return false;
+      snapshotDate=value.slice(0,10);
+    }
+    return rows.every(x=>x.store&&meta.stores.includes(x.store)&&x.snapshotDate===snapshotDate);
+  })||null;
+}
 function overviewDataQuality(s){
-  const sources=[['产品表现',K.perf],['广告',K.ad],['利润',K.profit]];
-  const spans=sources.map(([name,key])=>{
+  const sourceSpecs=[['产品表现',K.perf,['product_performance'],false],
+    ['广告',K.ad,['ad_campaign'],true],['利润',K.profit,['order_profit','settlement_profit'],false]];
+  const spans=sourceSpecs.map(([name,key])=>{
     const raw=load(key,{});
     const rows=Array.isArray(raw.detail)?raw.detail:[];
     const dates=rows.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(String(r.date||''))&&inRange(r.date,s.range)&&isOwned(r)).map(r=>r.date).sort();
     return {name,start:dates[0]||'',end:dates[dates.length-1]||'',count:dates.length};
   });
   const reasons=[];
-  for(const [name,key] of sources){
-    const meta=load(key,{}).source;
-    if(!meta||meta.validation!=='passed')reasons.push(name+'缺少已对账的来源元数据');
-    if(name==='广告'&&meta&&meta.independent===false)reasons.push('广告汇总来自产品表现，缺独立广告报表');
+  const checked=sourceSpecs.map(([name,key,ids,independent])=>{
+    const raw=load(key,{}),rows=(Array.isArray(raw.detail)?raw.detail:[]).filter(r=>inRange(r.date,s.range)&&isOwned(r));
+    const meta=decisionReportSource(ids,raw,rows,independent,true);
+    if(!meta)reasons.push(name+'缺少报表类型、授权范围、币种/时区和文件哈希均合格的独立来源');
+    return meta;
+  });
+  if(checked.every(Boolean)){
+    const scope=meta=>[...meta.stores].sort().join('|')+'|'+[...meta.countries].sort().join('|')+'|'+meta.currency+'|'+meta.timezone;
+    if(new Set(checked.map(scope)).size!==1)reasons.push('三类来源的店铺、站点、币种或时区不一致');
+    if(new Set(checked.map(meta=>meta.start_date+'|'+meta.end_date)).size!==1)reasons.push('三类来源的导出日期范围不一致');
   }
   const missing=spans.filter(x=>!x.count).map(x=>x.name);
   if(missing.length)reasons.push('所选时段缺少'+missing.join('、')+'数据');
@@ -3610,26 +3734,29 @@ function overviewDataQuality(s){
       if((new Date(first+'T00:00:00').getTime()-s.range.start)/DAY>2)reasons.push('共同数据未覆盖所选时段开头');
     }
   }
-  return {ok:!reasons.length,spans,reasons};
+  return {ok:!reasons.length,spans,reasons,sources:{perf:checked[0],ad:checked[1],profit:checked[2]}};
 }
 
 /* ===================== 渲染：运营结论中心（桌面/移动通用）===================== */
 function renderOverview(){
   const s=cur();
   const quality=overviewDataQuality(s);
+  const stockVerified=!!decisionSnapshotSource(load(K.stock,[]).filter(isOwned),quality.sources.perf);
+  const ready=quality.ok&&stockVerified;
+  const reasons=stockVerified?quality.reasons:quality.reasons.concat('库存快照缺少已核验来源或已过期');
   const dq=$('#ovDataQuality');
   if(dq){
     const spans=quality.spans.map(x=>x.name+' '+(x.count?x.start+' ~ '+x.end:'无记录')).join(' · ');
-    dq.innerHTML='<b>'+(quality.ok?'✓ 数据覆盖已核对':'⚠ 暂停跨模块结论')+'</b><div class="mini">'+esc(spans)+'</div>'+
-      (quality.ok?'':'<div class="mini" style="color:var(--red)">'+esc(quality.reasons.join('；'))+'。请核对领星导出范围和数据更新时间。</div>');
+    dq.innerHTML='<b>'+(ready?'✓ 数据覆盖已核对':'⚠ 暂停跨模块结论')+'</b><div class="mini">'+esc(spans)+'</div>'+
+      (ready?'':'<div class="mini" style="color:var(--red)">'+esc(reasons.join('；'))+'。请核对领星导出范围和数据更新时间。</div>');
   }
   const globalQuality=$('#globalDataQuality');
   if(globalQuality){
-    globalQuality.style.display=quality.ok?'none':'block';
-    globalQuality.textContent=quality.ok?'':'⚠ 数据覆盖未对齐：'+quality.reasons.join('；')+'。当前不生成全局结论与行动清单。';
+    globalQuality.style.display=ready?'none':'block';
+    globalQuality.textContent=ready?'':'⚠ 数据覆盖未对齐：'+reasons.join('；')+'。当前不生成全局结论与行动清单。';
   }
-  const today=$('.today'); if(today)today.style.display=quality.ok?'':'none';
-  if(!quality.ok){
+  const today=$('.today'); if(today)today.style.display=ready?'':'none';
+  if(!ready){
     $('#ovStats').innerHTML='';
     $('#ovAlerts').innerHTML='数据范围未对齐，当前不生成全局健康判断。';
     $('#ovConcl').innerHTML='<div class="empty">请先补齐同一时段的产品表现、广告和利润数据。</div>';
@@ -3875,14 +4002,34 @@ function matchRole(text,planMap){
 
 /* ===================== 广告优化：引擎驱动看板（优化意见 + 依据） ===================== */
 function renderAdOptimize(){
-  const target=loadNum(K.adTarget,25);
-  const eng=runAdEngine(); AD_ENGINE_CACHE=eng;
   const el=document.getElementById("adoptBody");
   const fb=document.getElementById("adoptFilterBarWrap");
   if(!el||!fb) return;
-  const range=getTimeRange();
+  const s=cur(),quality=overviewDataQuality(s),range=s.range;
+  const stockVerified=!!decisionSnapshotSource(load(K.stock,[]).filter(isOwned),quality.sources.perf);
+  const termRows=load(K.searchTerms,[]).filter(d=>inRange(d.date,range)&&isOwned(d));
+  const termMeta=decisionReportSource('ad_search_terms',null,termRows,true,true);
+  const termVerified=!!(termMeta&&decisionSamePeriodScope(termMeta,quality.sources.ad,true));
+  const targetValue=load(K.adTarget,null),target=Number(targetValue);
+  const gaps=[];
+  if(!quality.ok)gaps.push('产品表现、独立广告或利润报表的店铺/日期/权限/币种/时区未对齐');
+  if(!stockVerified)gaps.push('当前库存快照未核验或已过期');
+  if(!termVerified)gaps.push('独立广告搜索词报告未核验');
+  if(targetValue==null||!Number.isFinite(target)||target<=0||target>100)gaps.push('目标 ACOS 尚未由你设定');
+  if(gaps.length){
+    AD_ENGINE_CACHE=null;fb.innerHTML='';
+    el.innerHTML='<div class="card" style="padding:18px"><b>广告优化来源待核查</b><p class="mini">'+
+      esc(gaps.join('；'))+'。请按运营决策页的取数任务卡补齐来源；当前不运行旧基线快照，也不生成否词、竞价、预算或暂停投放建议。</p></div>';
+    return;
+  }
+  const eng=runAdEngine(); AD_ENGINE_CACHE=eng;
+  if(!eng.hasLiveSts||eng.fallbackSts){
+    AD_ENGINE_CACHE=null;fb.innerHTML='';
+    el.innerHTML='<div class="card" style="padding:18px"><b>广告优化关联待核查</b><p class="mini">搜索词尚未与当前授权商品可靠关联；请核对 ASIN、广告活动和搜索词映射。当前不展示历史基线或落地行动。</p></div>';
+    return;
+  }
   const adD=(load(K.ad,{}).detail||[]).filter(d=>inRange(d.date,range)&&isOwned(d));
-  const sts=load(K.searchTerms,[]).filter(d=>inRange(d.date,range));
+  const sts=termRows;
   const split = (load(K.asinCampaigns,[]).length||(loadMine().size>0)) ? engSplit(sts) : null;
   let h='';
   const snapDate= eng.meta&&eng.meta.generatedAt? eng.meta.generatedAt.slice(0,10): null;
@@ -4298,7 +4445,9 @@ function engStsByParent(stsAll,asinCampaigns,mine,parents){
 }
 function engPriRank(p){return p==='P0'?0:p==='P1'?1:2;}
 function runAdEngine(){
-  const snap=engSnap();
+  // Historic engine snapshots are retained for archival display only; live
+  // decisions must be computed from the verified current reports.
+  const snap=null;
   const META=snap&&snap.meta?snap.meta:{};
   const planMap=buildPlanMap();
   const parents=engAggregateParents();
@@ -4318,7 +4467,7 @@ function runAdEngine(){
     decisions.push({pasin:rec.pasin,name:rec.name||rec.pasin,childCount:rec.childCount,metrics:{adSpend:rec.adSpend,adSales:rec.adSales,acos:rec.acos,roas:rec.roas,gross:rec.gross,prodSales:rec.prodSales,margin:rec.margin,naturalOrders:rec.naturalOrders,totalOrders:rec.prodOrders,naturalShare:rec.naturalShare,minCover:rec.minCover,maxCover:rec.maxCover},roleId,roleCn,userSet:!!userRoleId,strategy,goal:ENG_STRATEGY_GOAL[strategy],target,actions:acts,priority});
   });
   decisions.sort((a,b)=> (engPriRank(a.priority)-engPriRank(b.priority)) || ((b.metrics.adSpend)-(a.metrics.adSpend)) );
-  const stsAll=load(K.searchTerms,[]);
+  const stsAll=load(K.searchTerms,[]).filter(d=>inRange(d.date,getTimeRange())&&isOwned(d));
   const asinCampaigns=load(K.asinCampaigns,[]);
   const mine=loadMine();
   let negations=[],bidUps=[],hasLiveSts=false,fallbackSts=false;
@@ -4926,7 +5075,7 @@ function updateCloudBadge(state){
   var label=document.getElementById('cloudBadgeLabel');
   var el=document.getElementById('cloudBadgeText');
   if(!box||!el) return;
-  if(label) label.textContent=isLingxing?'领星 API 数据':'云端源数据';
+  if(label) label.textContent=isLingxing?'领星 API 数据':'当前数据文件';
   state=state||(at?'ready':'idle');
   box.classList.remove('is-ready','is-syncing','is-stale','is-error');
   if(state!=='idle') box.classList.add('is-'+state);
@@ -4934,8 +5083,8 @@ function updateCloudBadge(state){
   if(state==='syncing') el.textContent=formatted?('检查中 · '+formatted):'正在检查更新…';
   else if(formatted) el.textContent='更新于 '+formatted;
   else if(state==='error') el.textContent='暂未获取更新时间';
-  else el.textContent='等待云端同步';
-  box.title=formatted?((isLingxing?'领星 API 数据更新时间：':'源数据上传时间：')+formatted):(state==='error'?'数据状态暂时不可用':'等待源数据同步');
+  else el.textContent='等待读取数据文件';
+  box.title=formatted?((isLingxing?'领星 API 数据更新时间：':'源数据时间：')+formatted):(state==='error'?'数据状态暂时不可用':'等待读取数据文件');
 }
 function activeLingxingSource(){
   var lastSync=load(K.lastSync,null);
@@ -5329,10 +5478,12 @@ function renderDecision(){
   // These cards use only the product-performance source and make no profit claim.
   const perfRaw=load(K.perf,{}), perfRows=(perfRaw.detail||[])
     .filter(x=>inRange(x.date,s.range)&&isOwned(x)&&x.asin&&x.asin!=='-');
-  const verifiedPerf=perfRaw.source&&perfRaw.source.validation==='passed';
+  const perfMeta=decisionReportSource('product_performance',perfRaw,perfRows,false,false);
+  const verifiedPerf=!!perfMeta;
+  const perfComparable=verifiedPerf&&/^[A-Z]{3}$/.test(String(perfMeta.currency||''))&&decisionKnownTimezone(perfMeta.timezone);
   const summaryHost=$('#decisionSummary');
-  const verifiedRows=verifiedPerf?perfRows.filter(x=>x.date>=perfRaw.source.start_date&&x.date<=perfRaw.source.end_date&&
-    Array.isArray(perfRaw.source.stores)&&perfRaw.source.stores.includes(x.store)):[];
+  const verifiedRows=verifiedPerf?perfRows.filter(x=>x.date>=perfMeta.start_date&&x.date<=perfMeta.end_date&&
+    perfMeta.stores.includes(x.store)):[];
   const verifiedDays=[...new Set(verifiedRows.map(x=>x.date))].sort();
   if(verifiedRows.length){
     const totals=verifiedRows.reduce((a,x)=>{
@@ -5344,9 +5495,9 @@ function renderDecision(){
     const visibleStores=new Set(verifiedRows.map(x=>x.store).filter(Boolean)).size;
     const stats=[['销售额',money(totals.sales)],['订单量',fmt(totals.orders)],['销量',fmt(totals.units)],
       ['Sessions',fmt(totals.sessions)],['订单毛利润',money(totals.gross)],['广告汇总花费',money(totals.adSpend)]];
-    summaryHost.innerHTML='<div class="card" style="padding:16px;margin-bottom:12px"><b>当前经营概况 · 已核验的单一来源</b><div class="mini">'+
-      esc(observedDays[0]+' ~ '+observedDays[observedDays.length-1]+'；'+visibleStores+'家店有 ASIN 明细，'+productCount+'个店铺×ASIN；'+(perfRaw.source.scope||'领星产品表现'))+
-      '</div><div class="mini">销售额与销量已同页面页脚对账；其余指标由同一文件汇总，未逐项同页脚对账。订单毛利润与广告花费仍需独立结算与广告报表交叉核对。</div></div>'+
+    summaryHost.innerHTML='<div class="card" style="padding:16px;margin-bottom:12px"><b>当前经营概况 · '+(perfComparable?'已核验':'部分核验')+'的单一来源</b><div class="mini">'+
+      esc(observedDays[0]+' ~ '+observedDays[observedDays.length-1]+'；'+visibleStores+'家店有 ASIN 明细，'+productCount+'个店铺×ASIN；'+(perfMeta.scope||'领星产品表现'))+
+      '</div><div class="mini">销售额与销量已同页面页脚对账；其余指标由同一文件汇总，未逐项同页脚对账。'+(perfComparable?'':'币种和时区尚未在页面核验；')+'订单毛利润与广告花费仍需独立结算与广告报表交叉核对。</div></div>'+
       '<div class="kpis">'+stats.map(x=>'<div class="kpi"><div class="k">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>').join('')+'</div>';
   } else {
     summaryHost.innerHTML='<div class="card" style="padding:16px">所选时段没有已核验的产品表现记录，暂不能汇总经营概况。</div>';
@@ -5444,21 +5595,21 @@ function renderDecision(){
     const minMargin=(marginRule==null?0:Number(marginRule))/100;
     const acosTarget=acosRule==null?null:Number(acosRule)/100;
     const stockRows=load(K.stock,[]).filter(isOwned);
-    const stockVerified=stockRows.length>0&&stockRows.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.snapshotDate||'')))&&stockRows.every(x=>Math.abs((new Date(x.snapshotDate)-new Date(quality.spans[1].end))/DAY)<=2);
-    const invByAsin=stockVerified?new Map(s.inventory.filter(x=>x.asin).map(x=>[String(x.asin).toUpperCase(),x])):new Map();
+    const stockVerified=!!decisionSnapshotSource(stockRows,quality.sources.perf);
+    const invByAsin=stockVerified?new Map(s.inventory.filter(x=>x.asin&&x.store).map(x=>[x.store+'|'+String(x.asin).toUpperCase(),x])):new Map();
     const adByAsin=new Map();
     const rawAd=(load(K.ad,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
-    rawAd.forEach(x=>{const id=String(x.asin||'').toUpperCase();if(!id)return;const a=adByAsin.get(id)||{spend:0,sales:0,clicks:0};a.spend+=Number(x.spend)||0;a.sales+=Number(x.sales)||0;a.clicks+=Number(x.clicks)||0;adByAsin.set(id,a);});
-    for(const [asin,ad] of adByAsin){
-      const inv=invByAsin.get(asin);
+    rawAd.forEach(x=>{const id=(x.store||'')+'|'+String(x.asin||'').toUpperCase();if(!x.store||!x.asin)return;const a=adByAsin.get(id)||{spend:0,sales:0,clicks:0};a.spend+=Number(x.spend)||0;a.sales+=Number(x.sales)||0;a.clicks+=Number(x.clicks)||0;adByAsin.set(id,a);});
+    for(const [storeAsin,ad] of adByAsin){
+      const inv=invByAsin.get(storeAsin),storeAndAsin=storeAsin.replace('|',' · ');
       if(inv&&ad.spend>0&&['out','near','replenish'].includes(invStatus(inv))){
-        add('高','补货风险与广告投放重叠',`${asin}：库存状态 ${invStatus(inv)}；广告花费 ${money(ad.spend)}；广告销售额 ${money(ad.sales)}`,'可能在断货前继续买入流量，需核对在途和真实可售天数。','核对补货到仓日和可售库存，再决定预算与补货优先级。','每日核对可售天数、到货进度与广告花费','inventory');
+        add('高','补货风险与广告投放重叠',`${storeAndAsin}：库存状态 ${invStatus(inv)}；广告花费 ${money(ad.spend)}；广告销售额 ${money(ad.sales)}`,'可能在断货前继续买入流量，需核对在途和真实可售天数。','核对补货到仓日和可售库存，再决定预算与补货优先级。','每日核对可售天数、到货进度与广告花费','inventory');
       }
       if(ad.spend>0&&ad.clicks>0&&ad.sales===0){
-        add('中','广告有花费但无归因销售',`${asin}：花费 ${money(ad.spend)}；点击 ${fmt(ad.clicks)}；广告销售额 0`,'可能是流量匹配、详情页转化或归因延迟。','先查搜索词、投放位置、商品页面和归因窗口，再决定否词或出价。','下个可比周期核对点击、订单和贡献利润','ads');
+        add('中','广告有花费但无归因销售',`${storeAndAsin}：花费 ${money(ad.spend)}；点击 ${fmt(ad.clicks)}；广告销售额 0`,'可能是流量匹配、详情页转化或归因延迟。','先查搜索词、投放位置、商品页面和归因窗口，再决定否词或出价。','下个可比周期核对点击、订单和贡献利润','ads');
       }
       if(acosTarget!=null&&Number.isFinite(acosTarget)&&ad.sales>0&&ad.spend/ad.sales>acosTarget){
-        add('中','广告 ACOS 超出目标',`${asin}：ACOS ${pct(ad.spend/ad.sales)}；目标 ${pct(acosTarget)}；花费 ${money(ad.spend)}`,'广告效率偏离目标；仍需结合自然销售和毛利判断是否值得保留。','按搜索词和商品利润拆解，确认增长阶段与可接受获客成本。','下个可比周期核对贡献利润和自然订单','adopt');
+        add('中','广告 ACOS 超出目标',`${storeAndAsin}：ACOS ${pct(ad.spend/ad.sales)}；目标 ${pct(acosTarget)}；花费 ${money(ad.spend)}`,'广告效率偏离目标；仍需结合自然销售和毛利判断是否值得保留。','按搜索词和商品利润拆解，确认增长阶段与可接受获客成本。','下个可比周期核对贡献利润和自然订单','adopt');
       }
     }
     const low=s.products.filter(x=>x.sales>0&&x.margin<minMargin).sort((a,b)=>a.margin-b.margin).slice(0,10);
@@ -5490,17 +5641,19 @@ function renderDecision(){
     (activity.length?activity.map(x=>`<div class="decision-source">${esc(String(x.at||'').slice(0,16).replace('T',' '))} · ${esc(x.title)} · ${esc(x.status)}${x.detail?' · '+esc(x.detail):''}</div>`).join(''):'<div class="mini">暂无记录</div>');
   const adRows=(load(K.ad,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
   const profitRows=(load(K.profit,{}).detail||[]).filter(x=>inRange(x.date,s.range)&&isOwned(x));
-  const adMeta=load(K.ad,{}).source,profitMeta=load(K.profit,{}).source;
-  const adIndependent=!!(adMeta&&adMeta.validation==='passed'&&adMeta.independent===true);
-  const profitVerified=!!(profitMeta&&profitMeta.validation==='passed');
+  const adDomainMeta=decisionReportSource('ad_campaign',load(K.ad,{}),adRows,true,false);
+  const adIndependent=!!adDomainMeta;
+  const profitVerified=!!decisionReportSource(['order_profit','settlement_profit'],load(K.profit,{}),profitRows,false,false);
   const stockRows=load(K.stock,[]).filter(isOwned);
-  const stockDated=stockRows.length&&stockRows.every(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.snapshotDate||'')));
-  const terms=load(K.searchTerms,[]),promo=load(K.promo,{});
+  const stockDated=!!decisionSnapshotSource(stockRows,perfMeta);
+  const terms=load(K.searchTerms,[]),termDomainMeta=decisionReportSource('ad_search_terms',null,
+    terms.filter(x=>inRange(x.date,s.range)&&isOwned(x)),true,false);
+  const termsVerified=!!(termDomainMeta&&decisionSamePeriodScope(termDomainMeta,adDomainMeta,true));
   const sources=[
     ['经营驾驶舱',quality.ok?'可比':'缺关键来源','净销售、贡献利润、现金和账号风险','产品表现 + 利润 + 库存'],
     ['增长诊断',verifiedRows.length?'部分可用':'缺已核验数据','店铺×ASIN×日的销售、Sessions、转化及 Buy Box','统计 → 产品表现；缺 Buy Box 时补业务报告'],
     ['利润桥',profitVerified&&profitRows.length?'部分可用':'缺已对账报表','平台费、履约、仓储、广告、采购、头程及结算差异','统计 → 订单利润 / 结算利润'],
-    ['广告增量',adIndependent&&adRows.length&&terms.length?'部分可用':'缺独立广告/搜索词','活动、广告商品、搜索词与自然订单的可比范围','广告 → 搜索词 / 投放位置报表'],
+    ['广告增量',adIndependent&&adRows.length&&termsVerified?'部分可用':'缺独立广告/搜索词','活动、广告商品、搜索词与自然订单的可比范围','广告 → 搜索词 / 投放位置报表'],
     ['库存与现金',stockDated?'部分可用':'缺快照/数据','可售、在途、库龄、交期、采购成本与现金占用','统计 → 库存报表；FBA → 补货建议'],
     ['商品健康',verifiedRows.some(x=>x.cols&&x.cols['评分']!=null)?'部分可用':'缺已核验数据','Buy Box、抑制、评分、退货原因、账号绩效','Listing / 售后 / Seller Central'],
     ['市场与新品','缺数据','搜索需求、份额、竞品价格与新品测试','品牌分析 / 已授权研究工具'],
@@ -5511,6 +5664,35 @@ function renderDecision(){
     '<div>方法已接入：<a href="https://github.com/nexscope-ai/eCommerce-Skills" target="_blank" rel="noopener">eCommerce-Skills</a> 的单位经济与增长诊断流程；结果仍取决于本店已核验数据。</div>'+
     '<div>API 凭据到位后接入：<a href="https://github.com/amzn/selling-partner-api-models" target="_blank" rel="noopener">SP-API Models</a>、<a href="https://github.com/saleweaver/python-amazon-sp-api" target="_blank" rel="noopener">Python Amazon SP-API</a>、<a href="https://github.com/denisneuf/python-amazon-ad-api" target="_blank" rel="noopener">Python Amazon AD API</a>、<a href="https://github.com/KuudoAI/amazon-ads-mcp" target="_blank" rel="noopener">Amazon Ads MCP</a>。目前没有授权连接，页面不宣称已自动取数。</div>'+
     '<div>实施参考：<a href="https://github.com/amzn/selling-partner-api-samples" target="_blank" rel="noopener">SP-API Samples</a>；资源索引：<a href="https://github.com/ScaleLeap/awesome-amazon-seller" target="_blank" rel="noopener">Awesome Amazon Seller</a>；PHP 客户端 <a href="https://github.com/jlevers/selling-partner-api" target="_blank" rel="noopener">Selling Partner API PHP</a> 与当前 Python 管线重复，暂未接入。</div></div></details>';
+}
+
+async function renderCollectionPlan(){
+  const host=$('#decisionCollectionPlan');
+  if(!host) return;
+  try{
+    const response=await fetch('./取数计划.json',{cache:'no-store'});
+    if(!response.ok) throw new Error('HTTP '+response.status);
+    const plan=await response.json();
+    if(!plan||!Array.isArray(plan.tasks)||!plan.tasks.length||!plan.scope) throw new Error('计划结构无效');
+    const rank={P0:0,P1:1,P2:2},labels={verified:'已核验',partial:'部分核验',pending:'待取数'};
+    const tasks=plan.tasks.filter(x=>x&&typeof x==='object').sort((a,b)=>(rank[a.priority]??3)-(rank[b.priority]??3));
+    const counts={verified:0,partial:0,pending:0};
+    tasks.forEach(x=>{counts[['verified','partial'].includes(x.status)?x.status:'pending']++;});
+    const scope=plan.scope,dates=scope.start_date&&scope.end_date?scope.start_date+'～'+scope.end_date:'按任务要求';
+    const meta=`任务 ${tasks.length} 项 · 已核验 ${counts.verified} · 部分核验 ${counts.partial} · 待取数 ${counts.pending} · ${esc(dates)}`;
+    host.innerHTML='<b>需求驱动的报表任务卡</b><div class="mini">'+meta+'。这是生成于 '+esc(String(plan.generated_at||'').slice(0,16).replace('T',' '))+' 的离线计划快照；新增数据后须重新核验来源并生成计划，不能把入口线索当成已下载证明。</div>'+
+      tasks.map(x=>{
+        const status=labels[x.status]||labels.pending;
+        const fields=Array.isArray(x.fields)?x.fields.join('、'):'';
+        const evidence=x.evidence&&typeof x.evidence==='object'?x.evidence.file:String(x.evidence||'');
+        return `<details class="decision-source"><summary><b>${esc(x.priority||'P?')} · ${esc(x.domain||x.id||'报表')}</b> · ${esc(status)} · ${esc(x.purpose||'')}</summary>`+
+          `<div class="mini">粒度：${esc(x.grain||'待确认')}；关键字段：${esc(fields||'待确认')}</div>`+
+          `<div class="mini">查找线索：${esc(x.menu_hint||'待发现')}；${x.snapshot_required?'需要当前快照':'目标日期：'+esc([x.start_date,x.end_date].filter(Boolean).join('～'))}</div>`+
+          `<div class="mini">缺口：${esc(x.gap||'无')} ${evidence?'；证据文件：'+esc(evidence):''}</div></details>`;
+      }).join('');
+  }catch(error){
+    host.innerHTML='<b>需求驱动的报表任务卡</b><div class="mini">本部署未提供取数计划，或计划文件不可读。请以已核验的原始报表和来源记录为准；八域数据状态仍在上方显示。</div>';
+  }
 }
 
 function renderAll(){
@@ -5524,7 +5706,7 @@ function renderAll(){
   const lastSync=load(K.lastSync,null);
   $("#footInfo").textContent = lastSync&&lastSync.main==='领星 API'
     ? '数据源：领星 API · 本机连接器'
-    : '数据源：云端同步 · '+baseUrl;
+    : '数据源：配置数据文件 · '+baseUrl;
   updateRangeText();
 }
 
@@ -5722,7 +5904,7 @@ function applyCloudData(backup,silent,st,uploadedAt,sourceLabel){
   const parsedSourceAt=uploadedAt?Date.parse(uploadedAt):NaN;
   const sourceAt=isNaN(parsedSourceAt)?Date.now():parsedSourceAt;
   // 当前选定数据源为权威源：先清空业务缓存，防止历史记录残留。
-  [K.perf,K.stock,K.ad,K.profit,K.searchTerms,K.track,K.promo,K.processedRange,K.sourceRange].forEach(k=>localStorage.removeItem(k));
+  [K.perf,K.stock,K.ad,K.profit,K.searchTerms,K.track,K.promo,K.reportSources,K.processedRange,K.sourceRange].forEach(k=>localStorage.removeItem(k));
   mergePartial(backup); // 仅覆盖业务数据（业绩/库存/广告/利润/搜索词/促销），不动 plan/mine/targets 等本地配置
   updateRanges(normDetail(backup.perf));
   save(K.init,1);
@@ -5739,7 +5921,7 @@ function applyCloudData(backup,silent,st,uploadedAt,sourceLabel){
   if(!silent) toast((isLingxing?'领星 API 数据':'云端数据')+'读取成功，业绩 '+perfDays+' 天');
 }
 function exportCloudSnapshot(){
-  const snap={perf:load(K.perf,{detail:[]}),stock:load(K.stock,[]),ad:load(K.ad,[]),profit:load(K.profit,{detail:[]}),searchTerms:load(K.searchTerms,[]),promo:load(K.promo,null),track:load(K.track,null)};
+  const snap={perf:load(K.perf,{detail:[]}),stock:load(K.stock,[]),ad:load(K.ad,[]),profit:load(K.profit,{detail:[]}),sources:load(K.reportSources,{}),searchTerms:load(K.searchTerms,[]),promo:load(K.promo,null),track:load(K.track,null)};
   const blob=new Blob([JSON.stringify(snap)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="amz-data.json";a.click();
@@ -5835,7 +6017,7 @@ function showFolderWarnings(warnings){
 
 /* ===================== 导出 / 导入 / CSV ===================== */
 function exportJSON(){
-  const data={tasks:load(K.tasks,[]),stock:load(K.stock,[]),ad:load(K.ad,{detail:[]}),perf:load(K.perf,{detail:[]}),profit:load(K.profit,{detail:[]}),searchTerms:load(K.searchTerms,[]),plan:load(K.plan,[]),processedRange:load(K.processedRange,{}),sourceRange:load(K.sourceRange,{}),track:load(K.track,null),
+  const data={tasks:load(K.tasks,[]),stock:load(K.stock,[]),ad:load(K.ad,{detail:[]}),perf:load(K.perf,{detail:[]}),profit:load(K.profit,{detail:[]}),sources:load(K.reportSources,{}),searchTerms:load(K.searchTerms,[]),plan:load(K.plan,[]),processedRange:load(K.processedRange,{}),sourceRange:load(K.sourceRange,{}),track:load(K.track,null),
     decisionStatus:load(K.decisionStatus,{}),decisionLog:load(K.decisionLog,[]),
     rules:{adTarget:load(K.adTarget,null),profitMinMargin:load(K.profitMinMargin,null),invReorderDays:load(K.invReorderDays,null),
       healthMinRating:load(K.healthMinRating,null),healthMaxRefundRate:load(K.healthMaxRefundRate,null)},
@@ -5857,6 +6039,7 @@ function importJSON(e){
       if(d.perf)save(K.perf,d.perf);
       if(d.profit){const profit=Array.isArray(d.profit)?d.profit[0]:d.profit;save(K.profit,profit&&Array.isArray(profit.detail)?profit:{detail:[],nameMap:{}});}
       if(d.searchTerms)save(K.searchTerms,d.searchTerms);
+      if(d.sources&&typeof d.sources==='object'&&!Array.isArray(d.sources))save(K.reportSources,d.sources);
       if(d.plan)save(K.plan,d.plan);
       if(d.track)save(K.track,d.track);
       if(d.processedRange)save(K.processedRange,d.processedRange);
@@ -5935,7 +6118,7 @@ function closeModal(){document.getElementById("clearMask").classList.remove("sho
 document.getElementById("clearOk").onclick=()=>{ if(modalAction)modalAction(); closeModal(); };
 function clearAll(){
   openModal("清空全部本地数据","此操作将删除本机浏览器的销售、库存、利润、广告、搜索词、产品规划及决策复盘记录（不含 Excel 源文件），且无法撤销。建议先「导出」备份。",()=>{
-    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.healthMinRating,K.healthMaxRefundRate,K.lastSync,K.timeRange,K.processedRange,K.sourceRange,K.decisionStatus,K.decisionLog].forEach(k=>localStorage.removeItem(k));
+    [K.tasks,K.stock,K.ad,K.perf,K.profit,K.reportSources,K.searchTerms,K.plan,K.ack,K.adTarget,K.salesTargetDaily,K.salesTargetCvr,K.invReorderDays,K.invStaleDays,K.profitMinMargin,K.healthMinRating,K.healthMaxRefundRate,K.lastSync,K.timeRange,K.processedRange,K.sourceRange,K.decisionStatus,K.decisionLog].forEach(k=>localStorage.removeItem(k));
     save(K.init,"1");renderAll();toast("已清空全部本地数据");
     const badge=$("#dataBadge"); badge.classList.remove("on"); $("#dataBadgeText").textContent="数据源：本地 Excel";
   });
@@ -6050,6 +6233,7 @@ function initAfterUnlock(){
   renderMineTags();
   renderPlanMatrix();
   renderAll();
+  renderCollectionPlan();
   initDismissibles();
   updateLocalUI();
   updateCloudBadge();
@@ -6064,7 +6248,7 @@ function initAfterUnlock(){
 
 // PWA 硬刷新：清除 Service Worker 与缓存后重新加载，确保拿到最新部署版本
 function hardRefreshApp(){
-  if(!confirm('即将刷新到最新版本：\n1. 清除本机缓存\n2. 重新加载应用\n3. 自动同步云端最新数据\n\n是否继续？')) return;
+  if(!confirm('即将刷新到最新版本：\n1. 清除本机缓存\n2. 重新加载应用\n3. 重新读取当前配置的数据文件\n\n是否继续？')) return;
   toast('正在刷新到最新版本…');
   sessionStorage.setItem('__amz_zk_hard_refresh','1');
   const clearCaches = ()=>{
@@ -6134,7 +6318,7 @@ if(sessionStorage.getItem('__amz_zk_hard_refresh')==='1'){
   var FKEY='wb_amz_zk_ldrFailAt';
   var DEFAULT='.';
   var LEGACY_DEFAULT='https://raw.githubusercontent.com/KevinZuo-AMZ/kevinzuo-amz.github.io/main';
-  var EMB_VER='20261230.0837-3238d1b6';
+  var EMB_VER='20261231.0243-bb837b94';
   var ldt=document.getElementById('ldt');
   function stat(s){ try{ if(ldt) ldt.textContent=s; }catch(e){} }
   function render(html){

@@ -1,17 +1,9 @@
-.DS_Store
+# Keep business reports and local connector configuration out of GitHub Pages.
+amz-data.json
+cloud-status.json
+取数计划.json
+*.xlsx
+*.xls
+*.csv
+*.zip
 .env
-.env.*
-!.env.example
-__pycache__/
-*.py[cod]
-.venv/
-src/push_config.json
-src/push_config.local.json
-src/data_host_repo/
-
-# Codex 本机持久化上下文，不随公开看板仓库发布。
-/AGENTS.md
-/PROJECT_CONTEXT.md
-/DECISIONS.md
-/TASKS.md
-/CHANGELOG.md
